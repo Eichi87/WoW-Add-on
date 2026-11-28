@@ -24,7 +24,7 @@ ns.Tooltip = T
 -- Ergebnis-Gegenstand eines Rezept-Gegenstands
 function T.ErgebnisVonRezept(info)
   local r = info.rezept
-  for _, e in ipairs(W.AlleCharaktere()) do
+  for _, e in ipairs(W.AlleCharaktere(true)) do
     local b = r.beruf and e.c.berufe and e.c.berufe[r.beruf]
     local rz = b and b.rezepte and b.rezepte[r.name]
     if rz and rz.ergebnis then
@@ -40,6 +40,19 @@ function T.ErgebnisVonRezept(info)
   end
   -- Niemand kennt das Rezept: Ergebnis trägt fast immer den Rezeptnamen
   return W.ItemInfo(r.name)
+end
+
+-- Wird der Gegenstand in irgendeinem gespeicherten Rezept gebraucht?
+function T.IstZutat(itemID)
+  if not itemID then return false end
+  for _, e in ipairs(W.AlleCharaktere(true)) do
+    for _, b in pairs(e.c.berufe or {}) do
+      for _, rz in pairs(b.rezepte or {}) do
+        if rz.zutaten and rz.zutaten[itemID] then return true end
+      end
+    end
+  end
+  return false
 end
 
 -- Liste { eintrag, getragen } für einen Gegenstand
@@ -60,7 +73,7 @@ end
 ns:RegistriereModul({
   name  = "tooltip",
   titel = "Tooltip-Hinweise",
-  standard = { aktiv = true, vergleiche = 2, altWarnungStunden = 24 },
+  standard = { aktiv = true, vergleiche = 2, altWarnungStunden = 24, vorrat = true },
 
   init = function(ctx, einst)
     local vergleich = {}
@@ -109,6 +122,11 @@ ns:RegistriereModul({
       tooltip.leuchtturmFertig = link
       local info = W.ItemInfo(link)
       if not info then return end
+      -- Vorrat anderer Charaktere bei Handwerkswaren, Rezepten und allen Zutaten
+      if einst.vorrat and (info.klasse == 7 or info.klasse == 9 or T.IstZutat(info.id)) then
+        local v = W.VorratText(info.id)
+        if v then tooltip:AddLine(v, 0.31, 0.76, 0.97, true); tooltip:Show() end
+      end
       local liste = T.Kandidaten(info)
       if #liste == 0 then VergleichAus() return end
       local grenze = time() - einst.altWarnungStunden * 3600

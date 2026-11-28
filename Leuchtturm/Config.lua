@@ -18,6 +18,10 @@
               (ohne Angabe gilt "DD")
      spec   : frei wählbarer Text (z. B. "Schutz", "Heilig", "Furor")
      module : optional – Einstellungen nur für diesen Charakter
+     nurLager      = true : z. B. Bankcharakter – seine Taschen/Bank zählen als
+                            Vorrat, er selbst bekommt aber keine Hinweise
+     ausschliessen = true : Charakter wird gar nicht erfasst, gespeicherte
+                            Daten werden gelöscht (alternativ /ltm vergessen Name)
 
   2) LEISTE JE KLASSE (weiter unten)
      art        : "buff" (Standard), "waffe" (Waffenverzauberung),
@@ -58,6 +62,7 @@ Leuchtturm_Config = {
     ["Magiername"]     = { spieler = "Julia",  klasse = "MAGE",    rolle = "DD" },
     ["Gomez"]          = { spieler = "Daniel", klasse = "WARLOCK", rolle = "DD" },
     ["Schamanenname"]  = { spieler = "Julia",  klasse = "SHAMAN",  rolle = "DD" },
+    -- Bankcharakter: ["Bankname"] = { spieler = "Daniel", nurLager = true },
     -- weitere Spieler einfach dazuschreiben, z. B.:
     -- ["Bjoernsname"] = { spieler = "Björn", klasse = "ROGUE", rolle = "DD" },
   },
@@ -66,9 +71,11 @@ Leuchtturm_Config = {
 
     -- Hinweissystem (v0.4). aktiv = false schaltet ein Modul ab.
     daten    = { aktiv = true },                         -- Datenbasis (Pflicht für die anderen)
-    beute    = { aktiv = true, sperreSekunden = 60 },    -- Hinweise beim Looten
+    beute    = { aktiv = true, sperreSekunden = 60,      -- Hinweise beim Looten
+                 nebenberufFarben = { "orange", "gelb" } }, -- Kochen/Erste Hilfe: Material nur bei diesen Farben
     tooltip  = { aktiv = true, vergleiche = 2,           -- "Könnte brauchen" + Vergleichs-Tooltips
-                 altWarnungStunden = 24 },               -- ab diesem Alter steht der Datenstand dabei
+                 altWarnungStunden = 24,                 -- ab diesem Alter steht der Datenstand dabei
+                 vorrat = true },                        -- "Vorrat: Gomez 12 Bank" bei Materialien
     abgleich = { aktiv = true, meldungBeimLogin = true },-- Daten der anderen über Index.lua
 
     leiste = {

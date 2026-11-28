@@ -61,7 +61,16 @@ if rolle == "julia1" or rolle == "julia2" then
   } })
   local c = LeuchtturmDB.spieler.Julia.charaktere["Priestername-Forever"]
   Pruefe(c.berufe.SCHNEIDEREI and c.berufe.SCHNEIDEREI.stufe == 40, "Schneiderei 40 erfasst")
-  Pruefe(c.berufe.ERSTEHILFE == nil, "Erste Hilfe wird nicht erfasst")
+  Pruefe(c.berufe.ERSTEHILFE and c.berufe.ERSTEHILFE.rezepte.Leinenverband, "Erste Hilfe wird erfasst (Nebenberuf)")
+  -- Taschen und Bank
+  M.behaelter = { [0] = { { 2589, 5 }, { 2589, 3 } }, [-1] = { { 2589, 20 } } }
+  M.Feuer("BAG_UPDATE_DELAYED"); M.Timer()
+  Pruefe(c.taschen and c.taschen[2589] == 8, "Taschen gezählt (2 Stapel)")
+  if rolle == "julia1" then Pruefe(c.bank == nil, "Bank ohne Besuch nicht erfasst") end
+  M.bankOffen = true; M.Feuer("BANKFRAME_OPENED"); M.Timer()
+  Pruefe(c.bank and c.bank[2589] == 20, "Bank beim Besuch erfasst")
+  M.bankOffen = false; M.Feuer("BANKFRAME_CLOSED"); M.Timer()
+  Pruefe(c.bank and c.bank[2589] == 20, "Bank bleibt nach dem Schließen gespeichert")
   Pruefe(c.berufe.SCHNEIDEREI.rezepte.Leinenumhang.farbe == "gelb", "Rezeptfarbe gelb")
   Pruefe(c.berufe.SCHNEIDEREI.rezepte.Leinenstiefel.farbe == "grau", "Rezeptfarbe grau")
   Pruefe(c.berufe.SCHNEIDEREI.rezepte.Leinenumhang.zutaten[2589] == 2, "Zutaten erfasst")
@@ -101,8 +110,16 @@ elseif rolle == "daniel" then
   LeuchtturmDB = { spieler = { Daniel = { charaktere = { ["Paladinname-Forever"] = {
     name = "Paladinname", realm = "Forever", klasse = "PALADIN", geschlecht = 2, stufe = 8, rolle = "Tank",
     berufe = {}, ausruestung = { [5] = { link = M.Link(9004), ruestung = 20, stufeMin = 1 } },
-    aktualisiert = time() - 3 * 86400 } } } } }
+    aktualisiert = time() - 3 * 86400 },
+    -- Bankcharakter (nur Lager) mit Kupferbarren und leerem Brust-Slot
+    ["Bankie-Forever"] = { name = "Bankie", realm = "Forever", klasse = "WARRIOR", stufe = 30, berufe = {},
+      ausruestung = {}, taschen = { [2840] = 40 }, aktualisiert = time() - 60 },
+    -- früher erfasster, jetzt ausgeschlossener Charakter
+    ["Altchar-Forever"] = { name = "Altchar", realm = "Forever", klasse = "MAGE", stufe = 5, berufe = {},
+      ausruestung = {}, aktualisiert = time() - 60 } } } } }
   M.LadeAddon(addon)
+  Leuchtturm_Config.charaktere.Bankie = { spieler = "Daniel", nurLager = true }
+  Leuchtturm_Config.charaktere.Altchar = { spieler = "Daniel", ausschliessen = true }
   Login()
   local login = Ausgabe()
   Pruefe(Enthaelt(login, "Daten von Julia"), "Login-Meldung zeigt Stand von Julia")
@@ -114,16 +131,21 @@ elseif rolle == "daniel" then
     { name = "Kupfer verhütten", farbe = 2, ergebnis = 2840, zutaten = { [2770] = 1 } },
   } })
   local c = LeuchtturmDB.spieler.Daniel.charaktere["Kriegername-Forever"]
-  Pruefe(c.berufe.KOCHKUNST == nil, "Kochkunst wird nicht erfasst")
+  Pruefe(c.berufe.KOCHKUNST ~= nil, "Kochkunst wird erfasst (Nebenberuf)")
+  Pruefe(LeuchtturmDB.spieler.Daniel.charaktere["Altchar-Forever"] == nil, "ausgeschlossener Charakter beim Login gelöscht")
+  Pruefe(MOCK.ns.W.BerufIgnoriert("ANGELN"), "Angeln bleibt ignoriert")
   Pruefe(c.berufe.SCHMIEDEKUNST.rezepte.Kupferkettenweste.ergebnisInfo.slot == "INVTYPE_CHEST", "Ergebnis-Werte gespeichert")
 
   -- Schritt 2: Zutaten
   local t = Loot(2589)
   print(t)
   Pruefe(Enthaelt(t, "Julias Priesterin (Priestername) – Schneiderei, 1 Rezept(e) nicht grau"), "Leinenstoff: Julia (Schneiderei)")
-  Pruefe(not Enthaelt(t, "Erste Hilfe"), "Leinenstoff: keine Erste Hilfe")
+  Pruefe(Enthaelt(t, "Julias Priesterin (Priestername) – Erste Hilfe, 1 Rezept(e) orange/gelb"), "Leinenstoff: Erste Hilfe bei orangem Verband")
+  Pruefe(Enthaelt(t, "Vorrat: Priestername: 8 Taschen, 20 Bank"), "Leinenstoff: Vorrat bei Julia (Taschen + Bank)")
   t = Loot(2840)
   print(t)
+  Pruefe(Enthaelt(t, "Vorrat: Bankie: 40 Taschen"), "Kupferbarren: Vorrat beim Bankcharakter")
+  Pruefe(not Enthaelt(t, "Krieger (Bankie)"), "Bankcharakter ist kein Upgrade-Empfänger")
   Pruefe(Enthaelt(t, "Daniels Krieger (Kriegername) – Schmiedekunst"), "Kupferbarren: Krieger braucht ihn zum Leveln")
   -- Schritt 3: Handwerk
   Pruefe(Enthaelt(t, "Daniels Paladin (Paladinname) – herstellbar von Daniels Krieger (Kriegername)"), "Kupferbarren: Kupferweste für den Paladin")
@@ -136,7 +158,8 @@ elseif rolle == "daniel" then
   Pruefe(Enthaelt(t, "Rezept fehlt bei: Julias Priesterin (Priestername)"), "Muster: Julia kennt es nicht")
   Pruefe(Enthaelt(t, "Skill 40/70, noch zu niedrig"), "Muster: Skill als Zusatzinfo")
   t = Loot(9007)
-  Pruefe(t == "", "Kochrezept: keine Hinweise")
+  Pruefe(Enthaelt(t, "Rezept fehlt bei: Daniels Krieger (Kriegername)"), "Kochrezept: lernbar für den Krieger (Nebenberuf)")
+  Pruefe(not Enthaelt(t, "Bankie"), "Kochrezept: Lager-Charakter bekommt keinen Hinweis")
   t = Loot(9011)
   Pruefe(t == "", "Bekanntes Schmiede-Rezept: niemand braucht es")
   -- Kein Doppel-Hinweis innerhalb von 60 s
@@ -198,8 +221,20 @@ elseif rolle == "daniel" then
   Pruefe(db.skalierung == nil and math.abs(x3 - 500) < 0.01 and math.abs(y3 - 120) < 0.01, "/ltm reset setzt Position und Größe zurück")
   t = Befehl("daten")
   print(t)
-  Pruefe(Enthaelt(t, "Daniel (du): 2 Charakter(e), 2 Berufe, 2 Rezepte"), "/ltm daten: Daniels Zählung")
-  Pruefe(Enthaelt(t, "Julia: 1 Charakter(e), 1 Berufe, 2 Rezepte"), "/ltm daten: Julias Zählung")
+  Pruefe(Enthaelt(t, "Daniel (du): 3 Charakter(e), 3 Berufe, 2 Rezepte"), "/ltm daten: Daniels Zählung (mit Bankie, Kochkunst)")
+  Pruefe(Enthaelt(t, "Julia: 1 Charakter(e), 2 Berufe, 3 Rezepte"), "/ltm daten: Julias Zählung (mit Erster Hilfe)")
+  -- Tooltip zeigt Vorrat bei Materialien
+  tt = Tooltip(2589)
+  Pruefe(Enthaelt(tt, "Vorrat: Priestername: 8 Taschen, 20 Bank"), "Tooltip: Vorrat bei Leinenstoff")
+  -- /ltm vergessen und erinnern
+  t = Befehl("daten")
+  Pruefe(Enthaelt(t, "Bankie) [nur Lager]"), "/ltm daten: Lager-Charakter markiert")
+  t = Befehl("vergessen Bankie")
+  Pruefe(LeuchtturmDB.spieler.Daniel.charaktere["Bankie-Forever"] == nil, "/ltm vergessen löscht den Charakter")
+  t = Befehl("daten")
+  Pruefe(not Enthaelt(t, "Bankie"), "/ltm daten: vergessener Charakter fehlt")
+  t = Befehl("erinnern Bankie")
+  Pruefe(LeuchtturmDB.vergessen.Bankie == nil, "/ltm erinnern nimmt ihn von der Liste")
   Befehl("neu")
   Pruefe(M.reload, "/ltm neu lädt neu")
   M.Feuer("PLAYER_LOGOUT")
@@ -210,6 +245,19 @@ end
 
 -- ============================================================================
 -- Nachgestellte Befunde aus Daniels erstem Ingame-Test (26.11.2026)
+if rolle == "ausgeschlossen" then
+  M.spieler = { name = "Altchar", realm = "Forever", klasse = "MAGE", stufe = 5, sex = 2 }
+  LeuchtturmDB = { ich = "Daniel", spieler = { Daniel = { charaktere = { ["Altchar-Forever"] = { name = "Altchar", berufe = {} } } } } }
+  M.LadeAddon(addon)
+  Leuchtturm_Config.charaktere.Altchar = { spieler = "Daniel", klasse = "MAGE", ausschliessen = true }
+  Login()
+  local t = Ausgabe()
+  Pruefe(Enthaelt(t, "Altchar ist ausgeschlossen"), "Hinweis beim Login eines ausgeschlossenen Charakters")
+  Pruefe(not (LeuchtturmDB.spieler.Daniel and LeuchtturmDB.spieler.Daniel.charaktere["Altchar-Forever"]), "nichts gespeichert")
+  M.Feuer("PLAYER_EQUIPMENT_CHANGED"); M.Feuer("PLAYER_LOGOUT"); M.Timer()
+  Pruefe(not (LeuchtturmDB.spieler.Daniel and LeuchtturmDB.spieler.Daniel.charaktere["Altchar-Forever"]), "auch nach Logout nichts gespeichert")
+end
+
 if rolle == "befunde" then
   -- Guile ist nicht in der Config, Realm beim Login leer; Gomez (Daniel) gibt es schon,
   -- dazu ein alter Eintrag "Guile-" unter "Unbekannt" aus v0.4.0

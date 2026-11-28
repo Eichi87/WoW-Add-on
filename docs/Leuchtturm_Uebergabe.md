@@ -1,4 +1,4 @@
-# Leuchtturm – Übergabe (Stand 28.11.2026, v0.4.2)
+# Leuchtturm – Übergabe (Stand 28.11.2026, v0.5.0)
 
 Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn möglich).
 - Klassen-Leiste (v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber, keine Automatisierung.
@@ -30,6 +30,9 @@ Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn mög
 - Krieger-Schlachtruf warnt nur im Kampf, alle anderen Einträge auch außerhalb.
 - Klick wirkt immer auf den Spieler selbst (unit = player).
 - Nach Ladebildschirm 3 s Ruhe, Warnton höchstens 1×/s.
+- v0.5.0: Kochen/Erste Hilfe auf Daniels Wunsch wieder dabei (weicht von „komplett ignorieren“ aus dem Auftrag ab). Stoff zählt damit auch für Erste Hilfe, aber nur solange ein Verband noch orange/gelb ist. Angeln bleibt ignoriert, weil es keine Rezepte hat.
+- v0.5.0: Bank nur beim Bankbesuch lesbar; gelesen werden Bankfach −1, Bankbeutel nach den Taschen, Material-/Charakter-Bankfächer aus `Enum.BagIndex`, soweit vorhanden. Gespeichert wird nur Anzahl je Gegenstands-ID.
+- v0.5.0: `nurLager` statt Ausschluss für den Bankcharakter, damit sein Vorrat sichtbar bleibt; `ausschliessen`/`/ltm vergessen` blenden einen Charakter überall aus.
 - v0.4.2: Verschieben/Skalieren über einen eingeblendeten Griff statt dauerhaft ziehbarer Buttons, damit Klicks auf die Leiste nie versehentlich verschieben. Größe 50–250 %.
 - v0.4: Syncthing-Ordner ist `Interface\AddOns\Leuchtturm_Sync` (neben dem Addon, ohne .toc, wird vom Spiel ignoriert), damit er ein Addon-Update übersteht. `Index.lua` liegt im Addon-Ordner und wird von jedem lokal erzeugt (nicht synchronisiert).
 - v0.4: Spielerdateien werden im Addon per `loadstring` + `setfenv` in einer leeren Umgebung ausgeführt; eine kaputte Datei stört nichts.
@@ -49,15 +52,17 @@ Paladin Tank, Druide Tank, Priester Heilig; Krieger, Jäger, Magier, Hexenmeiste
 - v0.4.1 behebt das: Spieler wird kontoweit gelernt und „Unbekannt“-Einträge umgezogen, Realm-Rückfall über `GetRealmName`, Berufe beim Logout nicht mehr neu gelesen, Berufserkennung unscharf („Classic-Schmiedekunst“), Rezepte erst über die moderne, dann über die klassische API, Meldung „X Rezepte gespeichert“, neuer Befehl `/ltm diagnose`.
 - 28.11.2026 zweiter Ingame-Test v0.4.1 (Daniel): grundsätzlich lauffähig, „ein paar Kinderkrankheiten“ (Details stehen noch aus). Wunsch: Buff-Leiste verschieben und skalieren.
 - v0.4.2: `/ltm verschieben` (Griff: ziehen + Mausrad), `/ltm groesse <Prozent>`, `/ltm reset` setzt auch die Größe zurück. Position wird als Mitte in Bildschirm-Einheiten gespeichert (`LeuchtturmCharDB.leiste.mitte`, `.skalierung`), damit die Größe die Leiste nicht verschiebt; alte `position` wird weiter gelesen.
-- `tests/alle_tests.sh`: 75 Prüfungen (13 für die Befunde des ersten Ingame-Tests, 9 für Verschieben/Skalieren), alle bestanden.
+- v0.5.0 (Daniels Wünsche vom 28.11.): Kochen und Erste Hilfe als Nebenberufe (Rezepte immer, Material nur bei orange/gelb), Taschen- und Bankinhalte je Charakter mit „Vorrat“-Zeile in Loot-Hinweisen und Tooltips, Charaktere ausnehmen (`nurLager`, `ausschliessen`, `/ltm vergessen`, `/ltm erinnern`).
+- `tests/alle_tests.sh`: 96 Prüfungen, alle bestanden.
 
 ## Offene Punkte
 1. Kinderkrankheiten aus dem zweiten Ingame-Test (28.11.) beschreiben lassen und beheben; Verschieben/Skalieren ingame prüfen.
-2. Danach Hinweise (Loot, `/ltm hinweis`, Tooltip) mit erfassten Rezepten prüfen.
-3. Prüfen: Zauber-Namen im deutschen Client (unsicher v. a. Vergeltungsaura, Göttlicher Willen, Aura des Volltreffers), ob Klick den höchsten Rang wirkt.
-4. Restliche echte Charakternamen eintragen (mit `spieler`), auch Julias.
-5. Syncthing einrichten und Hilfsskript bei Daniel und Julia starten; prüfen, dass `loadstring`/`setfenv` in Forever erlaubt sind (`/ltm diagnose` zeigt das).
-6. Spätere Ideen: Konfiguration im Spiel statt Datei, Autostart des Hilfsskripts, Hinweise optional zusätzlich im Tooltip.
+2. v0.5.0 ingame prüfen: Bank-Erfassung (welche Bankfächer Forever hat, `/ltm daten` zeigt „Bank vor …“), Vorrat-Zeile, Kochen/Erste Hilfe, Bankcharakter mit `nurLager`.
+3. Danach Hinweise (Loot, `/ltm hinweis`, Tooltip) mit erfassten Rezepten prüfen.
+4. Prüfen: Zauber-Namen im deutschen Client (unsicher v. a. Vergeltungsaura, Göttlicher Willen, Aura des Volltreffers), ob Klick den höchsten Rang wirkt.
+5. Restliche echte Charakternamen eintragen (mit `spieler`), auch Julias.
+6. Syncthing einrichten und Hilfsskript bei Daniel und Julia starten; prüfen, dass `loadstring`/`setfenv` in Forever erlaubt sind (`/ltm diagnose` zeigt das).
+7. Spätere Ideen: Konfiguration im Spiel statt Datei, Autostart des Hilfsskripts, Hinweise optional zusätzlich im Tooltip.
 
 ## Ausbaustufe 2: Abweichungen vom Auftrag
 1. Basis war schon die allgemeine Klassen-Leiste v0.3, nicht nur eine Krieger-Schlachtruf-Erinnerung. Die Leiste bleibt unverändert, das Hinweissystem kommt als neue Module dazu.

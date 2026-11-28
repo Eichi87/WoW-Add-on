@@ -18,7 +18,8 @@ ns.W = W
 -- ---------------------------------------------------------------------
 -- skill = Skill-Linie (Mainline-API), rezeptKlasse = Unterklasse der
 -- Rezept-Gegenstände (Item-Klasse 9), ignoriert = in allen Hinweisen
--- komplett übergangen (Vorgabe: Angeln, Erste Hilfe, Kochen).
+-- komplett übergangen (Angeln: hat keine Rezepte), nebenberuf = Material
+-- zählt nur, solange ein Rezept damit noch orange/gelb ist (Kochen, Erste Hilfe).
 W.BERUFE = {
   ALCHEMIE          = { name = "Alchemie",          skill = 171, rezeptKlasse = 6,  namen = { "Alchemy" } },
   SCHMIEDEKUNST     = { name = "Schmiedekunst",     skill = 164, rezeptKlasse = 4,  namen = { "Blacksmithing" } },
@@ -31,8 +32,8 @@ W.BERUFE = {
   BERGBAU           = { name = "Bergbau",           skill = 186, namen = { "Mining", "Verhüttung", "Smelting" } },
   KRAEUTERKUNDE     = { name = "Kräuterkunde",      skill = 182, namen = { "Herbalism" } },
   KUERSCHNEREI      = { name = "Kürschnerei",       skill = 393, namen = { "Skinning" } },
-  KOCHKUNST         = { name = "Kochkunst",         skill = 185, rezeptKlasse = 5,  ignoriert = true, namen = { "Kochen", "Cooking" } },
-  ERSTEHILFE        = { name = "Erste Hilfe",       skill = 129, rezeptKlasse = 7,  ignoriert = true, namen = { "First Aid" } },
+  KOCHKUNST         = { name = "Kochkunst",         skill = 185, rezeptKlasse = 5,  nebenberuf = true, namen = { "Kochen", "Cooking" } },
+  ERSTEHILFE        = { name = "Erste Hilfe",       skill = 129, rezeptKlasse = 7,  nebenberuf = true, namen = { "First Aid" } },
   ANGELN            = { name = "Angeln",            skill = 356, rezeptKlasse = 9,  ignoriert = true, namen = { "Fishing" } },
 }
 
@@ -58,6 +59,10 @@ function W.BerufSchluessel(nameOderSkill)
   return besterKey
 end
 
+function W.IstNebenberuf(key)
+  return key ~= nil and W.BERUFE[key] ~= nil and W.BERUFE[key].nebenberuf == true
+end
+
 function W.BerufIgnoriert(key)
   return key == nil or (W.BERUFE[key] and W.BERUFE[key].ignoriert) == true
 end
@@ -73,7 +78,30 @@ W.FARBEN = {              -- Schwierigkeitsfarbe → Anzeige
 -- Eigene Daten: LeuchtturmDB.spieler (live). Andere: LeuchtturmFremd, den
 -- Abgleich.lua aus LeuchtturmIndex aufbaut. Gibt es einen Charakter in
 -- beiden Quellen, gewinnt der neuere Stand.
-function W.AlleCharaktere()
+-- Config-Eintrag eines Charakters (Name oder Name-Realm)
+function W.ConfigEintrag(name, key)
+  local liste = (Leuchtturm_Config and Leuchtturm_Config.charaktere) or {}
+  return (key and liste[key]) or (name and liste[name]) or nil
+end
+
+-- Ausgeschlossen: in der Config (ausschliessen = true) oder per /ltm vergessen
+function W.Ausgeschlossen(name, key)
+  local e = W.ConfigEintrag(name, key)
+  if e and e.ausschliessen then return true end
+  local v = LeuchtturmDB and LeuchtturmDB.vergessen
+  return v ~= nil and ((name and v[name]) or (key and v[key])) and true or false
+end
+
+-- Nur Lager (z. B. Bankcharakter): zählt nur als Vorrat, nie als Bedarf
+function W.NurLager(c, key)
+  local e = W.ConfigEintrag(c.name, key)
+  if e and e.nurLager ~= nil then return e.nurLager == true end
+  return c.nurLager == true
+end
+
+-- Alle Charaktere aller Spieler. mitLager = true nimmt auch Lager-Charaktere
+-- mit (nur für den Vorrat); ausgeschlossene fehlen immer.
+function W.AlleCharaktere(mitLager)
   local nachKey, liste = {}, {}
   local function Nimm(spielerTabelle, quelle)
     for spieler, sp in pairs(spielerTabelle or {}) do
@@ -88,12 +116,43 @@ function W.AlleCharaktere()
   end
   Nimm(LeuchtturmDB and LeuchtturmDB.spieler, "eigen")
   for _, daten in pairs(ns.fremd or {}) do Nimm(daten.spieler, "fremd") end
-  for _, e in pairs(nachKey) do liste[#liste + 1] = e end
+  for _, e in pairs(nachKey) do
+    if not W.Ausgeschlossen(e.c.name, e.key) and (mitLager or not W.NurLager(e.c, e.key)) then
+      liste[#liste + 1] = e
+    end
+  end
   table.sort(liste, function(a, b)
     if a.spieler ~= b.spieler then return a.spieler < b.spieler end
     return a.key < b.key
   end)
   return liste
+end
+
+-- Vorrat eines Gegenstands bei allen anderen Charakteren:
+-- Liste { eintrag, taschen, bank } (nur wo > 0), aktueller Charakter ausgenommen
+function W.Vorrat(itemID)
+  local liste = {}
+  if not itemID then return liste end
+  for _, e in ipairs(W.AlleCharaktere(true)) do
+    if not W.IstAktuell(e) then
+      local t = e.c.taschen and e.c.taschen[itemID] or 0
+      local b = e.c.bank and e.c.bank[itemID] or 0
+      if t + b > 0 then liste[#liste + 1] = { eintrag = e, taschen = t, bank = b } end
+    end
+  end
+  return liste
+end
+
+function W.VorratText(itemID)
+  local teile = {}
+  for _, v in ipairs(W.Vorrat(itemID)) do
+    local wo = {}
+    if v.taschen > 0 then wo[#wo + 1] = v.taschen .. " Taschen" end
+    if v.bank > 0 then wo[#wo + 1] = v.bank .. " Bank" end
+    teile[#teile + 1] = ("%s: %s"):format(v.eintrag.c.name or v.eintrag.key, table.concat(wo, ", "))
+  end
+  if #teile == 0 then return nil end
+  return "Vorrat: " .. table.concat(teile, " · ")
 end
 
 -- Ist das der gerade eingeloggte Charakter?
