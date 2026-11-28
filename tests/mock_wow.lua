@@ -216,6 +216,20 @@ function GetTradeSkillReagentItemLink(i, r) return M.Link(Zutatenliste(i)[r][1])
 function GetTradeSkillReagentInfo(i, r) local z = Zutatenliste(i)[r]; return M.items[z[1]].name, 0, z[2], 0 end
 ExpandTradeSkillSubClass = function() end
 
+-- Taschen und Bank: M.behaelter[bag] = { {itemID, anzahl}, … } (Bank = -1, nur lesbar bei M.bankOffen)
+M.behaelter = {}
+C_Container = {
+  GetContainerNumSlots = function(b)
+    if b == -1 or b > 5 then if not M.bankOffen then return 0 end end
+    return M.behaelter[b] and #M.behaelter[b] or 0
+  end,
+  GetContainerItemInfo = function(b, s)
+    local x = M.behaelter[b] and M.behaelter[b][s]
+    if x then return { itemID = x[1], stackCount = x[2] } end
+  end,
+}
+NUM_BAG_SLOTS = 4
+
 -- Beute
 M.beute = {}
 function GetNumLootItems() return #M.beute end

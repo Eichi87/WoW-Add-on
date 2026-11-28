@@ -26,7 +26,7 @@
   Änderung. Rezepte kann das Spiel nur liefern, solange das Berufsfenster
   offen ist – deshalb werden sie beim Öffnen/Aktualisieren des Fensters
   erfasst und bis zum nächsten Öffnen behalten.
-  Angeln, Erste Hilfe und Kochen werden nicht erfasst.
+  Angeln wird nicht erfasst (keine Rezepte).
 ]]
 
 local ADDON, ns = ...
@@ -82,6 +82,45 @@ ns:RegistriereModul({
       if andererName ~= spieler and not next(anderer.charaktere or {}) then DB.spieler[andererName] = nil end
     end
 
+    -- Ausgeschlossene Charaktere (Config ausschliessen = true, /ltm vergessen) löschen
+    local function Bereinigen()
+      local weg = {}
+      for _, s2 in pairs(DB.spieler) do
+        for k, ch in pairs(s2.charaktere or {}) do
+          if W.Ausgeschlossen(ch.name or k:match("^[^-]+"), k) then weg[#weg + 1] = { s2.charaktere, k } end
+        end
+      end
+      for _, w in ipairs(weg) do w[1][w[2]] = nil end
+      for n, s2 in pairs(DB.spieler) do if not next(s2.charaktere or {}) then DB.spieler[n] = nil end end
+      return #weg
+    end
+    DB.vergessen = DB.vergessen or {}
+    ns:RegistriereBefehl("vergessen", "Charakter aus den Daten löschen und künftig ignorieren (z. B. /ltm vergessen Bankie)", function(rest)
+      local name = rest:match("^%s*(%S+)")
+      if not name then
+        local liste = {}
+        for n in pairs(DB.vergessen) do liste[#liste + 1] = n end
+        ns.Ausgabe("Vergessen: " .. (#liste > 0 and table.concat(liste, ", ") or "niemand") .. ". Rückgängig: /ltm erinnern Name")
+        return
+      end
+      DB.vergessen[name] = true
+      local n = Bereinigen()
+      ns.Ausgabe(("%s wird ignoriert (%d Eintrag/Einträge gelöscht). Rückgängig: /ltm erinnern %s"):format(name, n, name))
+    end)
+    ns:RegistriereBefehl("erinnern", "einen vergessenen Charakter wieder erfassen (z. B. /ltm erinnern Bankie)", function(rest)
+      local name = rest:match("^%s*(%S+)")
+      if not name or not DB.vergessen[name] then ns.Ausgabe("Nicht auf der Vergessen-Liste. /ltm vergessen zeigt sie.") return end
+      DB.vergessen[name] = nil
+      ns.Ausgabe(name .. " wird wieder erfasst – beim nächsten Login dieses Charakters.")
+    end)
+    Bereinigen()
+    if W.Ausgeschlossen(ctx.name, key) then
+      ns.Ausgabe(ctx.name .. " ist ausgeschlossen – Leuchtturm speichert von ihm nichts.")
+      return
+    end
+
+    sp = DB.spieler[spieler] or { charaktere = {} }
+    DB.spieler[spieler] = sp
     sp.charaktere[key] = sp.charaktere[key] or {}
     local c = sp.charaktere[key]
     c.berufe, c.ausruestung = c.berufe or {}, c.ausruestung or {}
@@ -97,6 +136,7 @@ ns:RegistriereModul({
     -- -----------------------------------------------------------------
     local function Grunddaten()
       c.name, c.realm, c.klasse = ctx.name, ctx.realm, ctx.klasse
+      c.nurLager = (ctx.eintrag and ctx.eintrag.nurLager) and true or nil
       c.geschlecht = W.Sicher(UnitSex, "player") or c.geschlecht
       c.stufe      = W.Sicher(UnitLevel, "player") or c.stufe
       c.rolle      = ctx.rolle or "DD"
@@ -313,8 +353,65 @@ ns:RegistriereModul({
       end
     end
 
+    -- -----------------------------------------------------------------
+    -- Taschen und Bank (Anzahl je Gegenstands-ID)
+    -- -----------------------------------------------------------------
+    local function Inhalt(behaelter)
+      local Anzahl = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+      local Info   = (C_Container and C_Container.GetContainerItemInfo) or GetContainerItemInfo
+      if not (Anzahl and Info) then return nil end
+      local menge, gelesen = {}, false
+      for _, b in ipairs(behaelter) do
+        local n = W.Sicher(Anzahl, b) or 0
+        if n > 0 then gelesen = true end
+        for platz = 1, n do
+          local a, zahl, _, _, _, _, link, _, _, id = W.Sicher(Info, b, platz)
+          local itemID, stueck
+          if type(a) == "table" then itemID, stueck = a.itemID, a.stackCount   -- C_Container
+          else itemID, stueck = id or W.ItemID(link), zahl end                  -- klassisch
+          if itemID then menge[itemID] = (menge[itemID] or 0) + (stueck or 1) end
+        end
+      end
+      return gelesen and menge or nil
+    end
+    local TASCHEN_ENDE = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0)
+    local function TaschenListe()
+      local t = {}
+      for b = 0, TASCHEN_ENDE do t[#t + 1] = b end
+      return t
+    end
+    local function BankListe()
+      local t, da = {}, {}
+      local function Neu(b) if b and not da[b] then da[b] = true; t[#t + 1] = b end end
+      Neu(BANK_CONTAINER or -1)
+      if Enum and Enum.BagIndex then
+        Neu(Enum.BagIndex.Reagentbank)
+        for i = 1, 7 do Neu(Enum.BagIndex["BankBag_" .. i]); Neu(Enum.BagIndex["CharacterBankTab_" .. i]) end
+      end
+      for b = TASCHEN_ENDE + 1, TASCHEN_ENDE + (NUM_BANKBAGSLOTS or 7) do Neu(b) end
+      return t
+    end
+    local function Taschen()
+      local m = Inhalt(TaschenListe())
+      if m then c.taschen, c.taschenStand = m, time() end
+    end
+    local bankOffen = false
+    local function Bank()
+      if not bankOffen then return end
+      local liste = BankListe()
+      local Anzahl = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+      local faecher = {}
+      for _, b in ipairs(liste) do
+        local n = Anzahl and W.Sicher(Anzahl, b) or 0
+        if n > 0 then faecher[#faecher + 1] = ("%d:%d"):format(b, n) end
+      end
+      diag.bank = "Fächer (Nr:Plätze) " .. (#faecher > 0 and table.concat(faecher, " ") or "keine lesbar")
+      local m = Inhalt(liste)
+      if m then c.bank, c.bankStand = m, time(); Stempel() end
+    end
+
     local function Alles()
-      pcall(Grunddaten); pcall(Berufe); pcall(Ausruestung); Stempel()
+      pcall(Grunddaten); pcall(Berufe); pcall(Ausruestung); pcall(Taschen); Stempel()
     end
     ns.DatenAktualisieren = Alles
 
@@ -325,12 +422,23 @@ ns:RegistriereModul({
     for _, e in ipairs({ "PLAYER_LOGOUT", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP",
                          "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE",
                          "TRADE_SKILL_UPDATE", "CRAFT_SHOW", "CRAFT_UPDATE",
-                         "PLAYER_SPECIALIZATION_CHANGED" }) do
+                         "PLAYER_SPECIALIZATION_CHANGED", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED",
+                         "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "PLAYERREAGENTBANKSLOTS_CHANGED" }) do
       pcall(ev.RegisterEvent, ev, e)
     end
-    local ausrGeplant = false
+    local ausrGeplant, taschenGeplant = false, false
     ev:SetScript("OnEvent", function(_, ereignis)
-      if ereignis == "PLAYER_LOGOUT" then
+      if ereignis == "BAG_UPDATE_DELAYED" or ereignis == "PLAYERBANKSLOTS_CHANGED"
+         or ereignis == "PLAYERREAGENTBANKSLOTS_CHANGED" then
+        if taschenGeplant then return end
+        taschenGeplant = true
+        Spaeter(1, function() taschenGeplant = false; pcall(Taschen); pcall(Bank); Stempel() end)
+      elseif ereignis == "BANKFRAME_OPENED" then
+        bankOffen = true
+        Spaeter(0.5, function() pcall(Bank) end)
+      elseif ereignis == "BANKFRAME_CLOSED" then
+        pcall(Bank); bankOffen = false
+      elseif ereignis == "PLAYER_LOGOUT" then
         -- letzter Stand vor dem Speichern; Berufe nicht neu lesen (liefert beim Logout teils nichts)
         pcall(Grunddaten); pcall(Ausruestung, true); Stempel()
       elseif ereignis == "PLAYER_EQUIPMENT_CHANGED" then
@@ -365,6 +473,7 @@ ns:RegistriereModul({
                  or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version"))), key, spieler))
       ns.Ausgabe("Berufe: " .. tostring(diag.berufe))
       ns.Ausgabe("Rezepte: " .. tostring(diag.rezepte))
+      ns.Ausgabe("Bank: " .. tostring(diag.bank or "noch nicht besucht"))
       ns.Ausgabe("  moderne API: " .. tostring(diag.neu or (C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs and "nicht benutzt" or "fehlt")))
       ns.Ausgabe("  klassische API: " .. tostring(diag.alt or (GetTradeSkillLine and "nicht benutzt" or "fehlt")))
       local apis = {}

@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.4.2)
+# Leuchtturm – Addon für WoW: Forever (v0.5.0)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -37,6 +37,8 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
 | `/ltm daten`     | alle Spieler und Charaktere mit Berufen, Rezeptzahl und Datenstand |
 | `/ltm neu`       | neu laden (= `/reload`), um frische Daten der anderen einzulesen  |
 | `/ltm hinweis [Link]` | Hinweise zu einem Gegenstand (Link per Shift-Klick einfügen) |
+| `/ltm vergessen Name` | Charakter löschen und ignorieren (ohne Name: Liste) |
+| `/ltm erinnern Name`  | vergessenen Charakter wieder erfassen                 |
 | `/ltm ich Name`  | Spieler für dieses WoW-Konto setzen (meist nicht nötig, siehe unten) |
 | `/ltm diagnose`  | technische Infos zur Fehlersuche (bei offenem Berufsfenster)      |
 
@@ -55,16 +57,19 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
 ## Hinweissystem
 **Was gespeichert wird** (bei Login, Logout, jedem Ausrüstungswechsel, Stufen- und Skill-Änderung):
 Name, Klasse, Rolle/Spec, Stufe, Berufe mit Skill, getragene Ausrüstung je Slot und ein Zeitstempel.
+**Taschen** werden bei jeder Änderung mitgezählt, die **Bank** bei jedem Besuch (also einmal zur Bank gehen).
 **Rezepte** liefert das Spiel nur bei offenem Berufsfenster: also jeden Beruf **einmal öffnen**,
 danach aktualisiert sich die Liste bei jedem Öffnen; Leuchtturm meldet dann z. B. „Schmiedekunst: 42 Rezepte
 gespeichert.". `/ltm daten` zeigt „Rezepte offen", solange ein Beruf noch nicht geöffnet wurde.
-Angeln, Erste Hilfe und Kochen werden ignoriert.
+Kochen und Erste Hilfe werden als Nebenberufe erfasst (siehe unten), Angeln wird ignoriert (hat keine Rezepte).
 
 **Beim Looten** (Beutefenster oder „Ihr erhaltet …") erscheint im Chat:
 - *Rezept fehlt bei:* alle Charaktere mit dem Beruf, die das Rezept noch nicht kennen
   (zu niedriger Skill steht grau dahinter).
 - *Zum Leveln gebraucht von:* wer das Material noch braucht (mindestens ein Rezept damit ist nicht grau).
-  Stoff zählt dadurch nur für Schneider.
+  Bei **Kochen und Erster Hilfe** strenger: nur, wenn ein Rezept damit noch **orange oder gelb** ist
+  (einstellbar in der Config unter `beute.nebenberufFarben`). Rezepte dieser Berufe erscheinen wie alle anderen.
+- *Vorrat:* welche anderen Charaktere den Gegenstand schon in Taschen oder Bank haben.
 - *Upgrade … für … – herstellbar von …:* was ein Handwerker daraus herstellen kann, das für einen
   Charakter ein Upgrade wäre (z. B. Kupferkettenweste für den neuen Paladin).
 
@@ -73,7 +78,15 @@ Angeln, Erste Hilfe und Kochen werden ignoriert.
 Klasse und Mindeststufe passen und der Rüstungswert mindestens 95 % des getragenen beträgt
 (Schmuck, Ringe, Hals, Umhang, Waffen: Mindeststufe statt Rüstung). Daneben öffnet sich der getragene
 Gegenstand als Vergleichs-Tooltip. Der gerade gespielte Charakter fehlt dort – für ihn vergleicht das
-Spiel selbst (Shift).
+Spiel selbst (Shift). Bei Materialien und Rezepten steht im Tooltip außerdem der **Vorrat** der anderen
+Charaktere (z. B. „Vorrat: Gomez: 12 Bank").
+
+**Charaktere ausnehmen** (in `Config.lua` beim Charakter):
+- `nurLager = true` – z. B. der Bankcharakter: Taschen und Bank zählen als Vorrat, er selbst bekommt
+  aber keine Hinweise und taucht nicht bei „Könnte brauchen" auf.
+- `ausschliessen = true` – wird gar nicht erfasst, schon gespeicherte Daten werden gelöscht.
+- Ohne Config: `/ltm vergessen Name` löscht einen Charakter und ignoriert ihn künftig
+  (z. B. einen gelöschten Charakter), `/ltm erinnern Name` macht das rückgängig.
 
 ## Datenabgleich mit Syncthing
 Ein Addon darf keine Dateien lesen und keine Verbindungen aufbauen. Deshalb gibt es ein Hilfsskript.

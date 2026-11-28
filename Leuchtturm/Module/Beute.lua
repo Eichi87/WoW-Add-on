@@ -11,8 +11,10 @@
   Handwerk – wer könnte sich daraus über einen Handwerker ein Upgrade
             herstellen lassen, und wer kann es herstellen? (Schritt 3)
 
-  Angeln, Erste Hilfe und Kochen werden komplett ignoriert. Stoff zählt
-  dadurch automatisch nur für Schneider.
+  Kochen und Erste Hilfe (Nebenberufe): Rezepte wie bei allen Berufen;
+  ein Material zählt aber nur, solange ein Rezept damit noch orange oder
+  gelb ist (Einstellung nebenberufFarben), damit nicht ständig alle
+  Charaktere dastehen. Angeln wird ignoriert (keine Rezepte).
   Ausgabe im Chatfenster. Derselbe Gegenstand wird höchstens alle
   60 Sekunden gemeldet.
 ]]
@@ -22,6 +24,7 @@ local W = ns.W
 
 local B = {}
 ns.Beute = B
+B.nebenFarben = { orange = true, gelb = true }
 
 -- Rezept: Liste { eintrag, zusatz }
 function B.RezeptKandidaten(info)
@@ -51,10 +54,12 @@ function B.ZutatKandidaten(itemID)
     for bkey, b in pairs(e.c.berufe or {}) do
       if not W.BerufIgnoriert(bkey) then
         local anzahl = 0
+        local neben = W.IstNebenberuf(bkey)
         for _, rz in pairs(b.rezepte or {}) do
-          if rz.zutaten and rz.zutaten[itemID] and rz.farbe ~= "grau" then anzahl = anzahl + 1 end
+          local zaehlt = neben and B.nebenFarben[rz.farbe] or (not neben and rz.farbe ~= "grau")
+          if rz.zutaten and rz.zutaten[itemID] and zaehlt then anzahl = anzahl + 1 end
         end
-        if anzahl > 0 then liste[#liste + 1] = { eintrag = e, beruf = b.name, anzahl = anzahl } end
+        if anzahl > 0 then liste[#liste + 1] = { eintrag = e, beruf = b.name, anzahl = anzahl, neben = neben } end
       end
     end
   end
@@ -119,7 +124,8 @@ function B.Hinweise(linkOderID)
     if #z > 0 then
       local teile = {}
       for _, x in ipairs(z) do
-        teile[#teile + 1] = ("%s – %s, %d Rezept(e) nicht grau"):format(W.Bezeichnung(x.eintrag), x.beruf, x.anzahl)
+        teile[#teile + 1] = ("%s – %s, %d Rezept(e) %s"):format(W.Bezeichnung(x.eintrag), x.beruf, x.anzahl,
+          x.neben and "orange/gelb" or "nicht grau")
       end
       zeilen[#zeilen + 1] = "Zum Leveln gebraucht von: " .. table.concat(teile, "; ")
     end
@@ -131,15 +137,22 @@ function B.Hinweise(linkOderID)
         h.ergebnisName, table.concat(fs, ", "), table.concat(hs, ", "))
     end
   end
+  -- Vorrat bei anderen Charakteren (Taschen/Bank), nur wenn es überhaupt einen Hinweis gibt
+  if #zeilen > 0 then
+    local v = W.VorratText(info.id)
+    if v then zeilen[#zeilen + 1] = v end
+  end
   return zeilen
 end
 
 ns:RegistriereModul({
   name  = "beute",
   titel = "Beute-Hinweise",
-  standard = { aktiv = true, sperreSekunden = 60 },
+  standard = { aktiv = true, sperreSekunden = 60, nebenberufFarben = { "orange", "gelb" } },
 
   init = function(ctx, einst)
+    B.nebenFarben = {}
+    for _, f in ipairs(einst.nebenberufFarben) do B.nebenFarben[f] = true end
     local zuletzt = {}
     local function Melde(link, versuch)
       local id = W.ItemID(link)
