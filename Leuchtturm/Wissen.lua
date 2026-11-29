@@ -143,16 +143,45 @@ function W.Vorrat(itemID)
   return liste
 end
 
-function W.VorratText(itemID)
-  local teile = {}
-  for _, v in ipairs(W.Vorrat(itemID)) do
-    local wo = {}
-    if v.taschen > 0 then wo[#wo + 1] = v.taschen .. " Taschen" end
-    if v.bank > 0 then wo[#wo + 1] = v.bank .. " Bank" end
-    teile[#teile + 1] = ("%s: %s"):format(v.eintrag.c.name or v.eintrag.key, table.concat(wo, ", "))
+-- Vorrat als Zeilen: Kopfzeile mit Summe, darunter je Charakter eine Zeile
+-- (größter Vorrat zuerst, höchstens maxChars, der Rest zusammengefasst).
+-- Lager-Charaktere (nurLager) zählen mit.
+function W.VorratZeilen(itemID, maxChars)
+  local liste = W.Vorrat(itemID)
+  if #liste == 0 then return nil end
+  maxChars = maxChars or 3
+  local summe = 0
+  for _, v in ipairs(liste) do v.summe = v.taschen + v.bank; summe = summe + v.summe end
+  table.sort(liste, function(a, b)
+    if a.summe ~= b.summe then return a.summe > b.summe end
+    return (a.eintrag.c.name or a.eintrag.key) < (b.eintrag.c.name or b.eintrag.key)
+  end)
+  local zeilen = { ("Vorrat bei anderen: %d Stück"):format(summe) }
+  local rest, restSumme = 0, 0
+  for i, v in ipairs(liste) do
+    if i > maxChars then
+      rest, restSumme = rest + 1, restSumme + v.summe
+    else
+      local wo
+      if v.taschen > 0 and v.bank > 0 then
+        wo = ("%d (%d im Inventar, %d in der Bank)"):format(v.summe, v.taschen, v.bank)
+      elseif v.bank > 0 then
+        wo = v.bank .. " in der Bank"
+      else
+        wo = v.taschen .. " im Inventar"
+      end
+      zeilen[#zeilen + 1] = ("   %s: %s"):format(v.eintrag.c.name or v.eintrag.key, wo)
+    end
   end
-  if #teile == 0 then return nil end
-  return "Vorrat: " .. table.concat(teile, " · ")
+  if rest > 0 then
+    zeilen[#zeilen + 1] = ("   … und %d weitere (zusammen %d Stück)"):format(rest, restSumme)
+  end
+  return zeilen
+end
+
+function W.VorratText(itemID)
+  local z = W.VorratZeilen(itemID)
+  return z and table.concat(z, "\n") or nil
 end
 
 -- Ist das der gerade eingeloggte Charakter?
