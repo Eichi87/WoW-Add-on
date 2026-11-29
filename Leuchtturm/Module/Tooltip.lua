@@ -95,7 +95,7 @@ end
 ns:RegistriereModul({
   name  = "tooltip",
   titel = "Tooltip-Hinweise",
-  standard = { aktiv = true, vergleiche = 2, maxZeilen = 4, altWarnungStunden = 24, vorrat = true },
+  standard = { aktiv = true, vergleiche = 2, maxZeilen = 4, altWarnungStunden = 24, vorrat = true, vorratZeilen = 3 },
 
   init = function(ctx, einst)
     local vergleich = {}
@@ -147,8 +147,14 @@ ns:RegistriereModul({
       if not info then return end
       -- Vorrat anderer Charaktere bei Handwerkswaren, Rezepten und allen Zutaten
       if einst.vorrat and (info.klasse == 7 or info.klasse == 9 or T.IstZutat(info.id)) then
-        local v = W.VorratText(info.id)
-        if v then tooltip:AddLine(v, 0.31, 0.76, 0.97, true); tooltip:Show() end
+        local z = W.VorratZeilen(info.id, einst.vorratZeilen)
+        if z then
+          for i, t in ipairs(z) do
+            if i == 1 then tooltip:AddLine(t, 0.31, 0.76, 0.97)
+            else tooltip:AddLine(t, 0.8, 0.8, 0.8) end
+          end
+          tooltip:Show()
+        end
       end
       -- Gebundene Gegenstände (seelengebunden, beim Aufheben gebunden, Quest)
       -- kann niemand anderes bekommen: keine "Könnte brauchen"-Zeilen

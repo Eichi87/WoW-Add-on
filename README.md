@@ -5,7 +5,7 @@ erinnert an fehlende oder auslaufende Buffs und Ressourcen; ein Klick wirkt den 
 Keine Automatisierung. Dazu ein charakterübergreifendes Hinweissystem: wer braucht dieses
 Rezept, dieses Material, diesen Gegenstand – über alle Spieler, abgeglichen per Syncthing.
 
-Aktueller Stand: **v0.5.1** (Tooltip-Upgrade-Hinweise korrigiert; noch nicht im Spiel getestet).
+Aktueller Stand: **v0.5.2** (Vorrat-Anzeige mit Summe und je Charakter; noch nicht im Spiel getestet).
 
 ## Inhalt
 - [`Leuchtturm/`](Leuchtturm/) – der Addon-Ordner, so wie er nach `Interface\AddOns\` kopiert wird
