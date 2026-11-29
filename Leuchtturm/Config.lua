@@ -76,7 +76,8 @@ Leuchtturm_Config = {
     tooltip  = { aktiv = true, vergleiche = 2,           -- "Könnte brauchen" + Vergleichs-Tooltips
                  maxZeilen = 4,                          -- höchstens so viele "Könnte brauchen"-Zeilen
                  altWarnungStunden = 24,                 -- ab diesem Alter steht der Datenstand dabei
-                 vorrat = true },                        -- "Vorrat: Gomez 12 Bank" bei Materialien
+                 vorrat = true,                          -- "Vorrat bei anderen: 18 Stück" bei Materialien
+                 vorratZeilen = 3 },                     -- so viele Charaktere darunter, Rest zusammengefasst
     abgleich = { aktiv = true, meldungBeimLogin = true },-- Daten der anderen über Index.lua
 
     leiste = {

@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.5.1)
+# Leuchtturm – Addon für WoW: Forever (v0.5.2)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -69,7 +69,8 @@ Kochen und Erste Hilfe werden als Nebenberufe erfasst (siehe unten), Angeln wird
 - *Zum Leveln gebraucht von:* wer das Material noch braucht (mindestens ein Rezept damit ist nicht grau).
   Bei **Kochen und Erster Hilfe** strenger: nur, wenn ein Rezept damit noch **orange oder gelb** ist
   (einstellbar in der Config unter `beute.nebenberufFarben`). Rezepte dieser Berufe erscheinen wie alle anderen.
-- *Vorrat:* welche anderen Charaktere den Gegenstand schon in Taschen oder Bank haben.
+- *Vorrat bei anderen: 18 Stück* und darunter je Charakter, wie viel er im Inventar bzw. in der Bank hat
+  (größter Vorrat zuerst, höchstens 3 Charaktere, der Rest zusammengefasst; Bankcharaktere mit `nurLager` zählen mit).
 - *Upgrade … für … – herstellbar von …:* was ein Handwerker daraus herstellen kann, das für einen
   Charakter ein Upgrade wäre (z. B. Kupferkettenweste für den neuen Paladin).
 
@@ -83,7 +84,12 @@ Gebundene Gegenstände (seelengebunden, beim Aufheben gebunden, Quest) bekommen 
 Das deutlichste Upgrade steht oben, höchstens 4 Zeilen; für die ersten zwei öffnet sich der getragene
 Gegenstand als Vergleichs-Tooltip daneben. Der gerade gespielte Charakter fehlt dort – für ihn vergleicht das
 Spiel selbst (Shift). Bei Materialien und Rezepten steht im Tooltip außerdem der **Vorrat** der anderen
-Charaktere (z. B. „Vorrat: Gomez: 12 Bank").
+Charaktere, z. B.
+```
+Vorrat bei anderen: 18 Stück
+   Gomez: 12 (8 im Inventar, 4 in der Bank)
+   Guile: 6 im Inventar
+```
 
 **Charaktere ausnehmen** (in `Config.lua` beim Charakter):
 - `nurLager = true` – z. B. der Bankcharakter: Taschen und Bank zählen als Vorrat, er selbst bekommt

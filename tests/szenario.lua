@@ -150,10 +150,12 @@ elseif rolle == "daniel" then
   print(t)
   Pruefe(Enthaelt(t, "Julias Priesterin (Priestername) – Schneiderei, 1 Rezept(e) nicht grau"), "Leinenstoff: Julia (Schneiderei)")
   Pruefe(Enthaelt(t, "Julias Priesterin (Priestername) – Erste Hilfe, 1 Rezept(e) orange/gelb"), "Leinenstoff: Erste Hilfe bei orangem Verband")
-  Pruefe(Enthaelt(t, "Vorrat: Priestername: 8 Taschen, 20 Bank"), "Leinenstoff: Vorrat bei Julia (Taschen + Bank)")
+  Pruefe(Enthaelt(t, "Vorrat bei anderen: 28 Stück"), "Leinenstoff: Vorrat-Summe")
+  Pruefe(Enthaelt(t, "Priestername: 28 (8 im Inventar, 20 in der Bank)"), "Leinenstoff: Vorrat bei Julia (Inventar + Bank)")
+  Pruefe(not Enthaelt(t, "Taschen"), "Vorrat sagt nicht mehr 'Taschen'")
   t = Loot(2840)
   print(t)
-  Pruefe(Enthaelt(t, "Vorrat: Bankie: 40 Taschen"), "Kupferbarren: Vorrat beim Bankcharakter")
+  Pruefe(Enthaelt(t, "Bankie: 40 im Inventar"), "Kupferbarren: Vorrat beim Bankcharakter (nurLager zählt mit)")
   Pruefe(not Enthaelt(t, "Krieger (Bankie)"), "Bankcharakter ist kein Upgrade-Empfänger")
   Pruefe(Enthaelt(t, "Daniels Krieger (Kriegername) – Schmiedekunst"), "Kupferbarren: Krieger braucht ihn zum Leveln")
   -- Schritt 3: Handwerk
@@ -248,7 +250,25 @@ elseif rolle == "daniel" then
 
   -- Tooltip zeigt Vorrat bei Materialien
   tt = Tooltip(2589)
-  Pruefe(Enthaelt(tt, "Vorrat: Priestername: 8 Taschen, 20 Bank"), "Tooltip: Vorrat bei Leinenstoff")
+  Pruefe(Enthaelt(tt, "Vorrat bei anderen: 28 Stück") and Enthaelt(tt, "Priestername: 28 (8 im Inventar, 20 in der Bank)"), "Tooltip: Vorrat bei Leinenstoff")
+  -- Begrenzung: höchstens N Charaktere, Rest zusammengefasst
+  do
+    local W = MOCK.ns.W
+    local alt = W.Vorrat
+    W.Vorrat = function() return {
+      { eintrag = { c = { name = "A" } }, taschen = 1, bank = 0 },
+      { eintrag = { c = { name = "B" } }, taschen = 0, bank = 9 },
+      { eintrag = { c = { name = "C" } }, taschen = 3, bank = 0 },
+      { eintrag = { c = { name = "D" } }, taschen = 2, bank = 0 },
+      { eintrag = { c = { name = "E" } }, taschen = 0, bank = 5 },
+    } end
+    local z = table.concat(W.VorratZeilen(1, 3), "\n")
+    W.Vorrat = alt
+    print(z)
+    Pruefe(Enthaelt(z, "Vorrat bei anderen: 20 Stück"), "Vorrat: Summe über alle")
+    Pruefe(z:find("B: 9 in der Bank", 1, true) < z:find("E: 5", 1, true), "Vorrat: größter zuerst")
+    Pruefe(Enthaelt(z, "… und 2 weitere (zusammen 3 Stück)") and not Enthaelt(z, "A: 1"), "Vorrat: Rest zusammengefasst")
+  end
   -- /ltm vergessen und erinnern
   t = Befehl("daten")
   Pruefe(Enthaelt(t, "Bankie) [nur Lager]"), "/ltm daten: Lager-Charakter markiert")

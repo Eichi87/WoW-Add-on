@@ -139,8 +139,7 @@ function B.Hinweise(linkOderID)
   end
   -- Vorrat bei anderen Charakteren (Taschen/Bank), nur wenn es überhaupt einen Hinweis gibt
   if #zeilen > 0 then
-    local v = W.VorratText(info.id)
-    if v then zeilen[#zeilen + 1] = v end
+    for _, z in ipairs(W.VorratZeilen(info.id) or {}) do zeilen[#zeilen + 1] = z end
   end
   return zeilen
 end
