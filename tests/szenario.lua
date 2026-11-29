@@ -31,6 +31,11 @@ M.Item(9007, { name = "Rezept: Gewürzbrot", klasse = 9, unterklasse = 5, zeilen
 M.Item(9008, { name = "Kupferring", slot = "INVTYPE_FINGER", klasse = 4, unterklasse = 0, stufeMin = 11 })
 M.Item(9009, { name = "Alter Ring", slot = "INVTYPE_FINGER", klasse = 4, unterklasse = 0, stufeMin = 8 })
 M.Item(9010, { name = "Kettenhaube der Priester", slot = "INVTYPE_HEAD", klasse = 4, unterklasse = 3, ruestung = 40, stufeMin = 5 })
+M.Item(9020, { name = "Einfacher Dolch", slot = "INVTYPE_WEAPON", klasse = 2, unterklasse = 15, stufeMin = 5 })
+M.Item(9021, { name = "Gebundene Robe", slot = "INVTYPE_ROBE", klasse = 4, unterklasse = 1, ruestung = 40, stufeMin = 10, zeilen = { "Seelengebunden" } })
+M.Item(9023, { name = "Stab des Lehrlings", slot = "INVTYPE_2HWEAPON", klasse = 2, unterklasse = 10, stufeMin = 18 })
+M.Item(9024, { name = "Stab der Sterne", slot = "INVTYPE_2HWEAPON", klasse = 2, unterklasse = 10, stufeMin = 21 })
+M.Item(9025, { name = "Holzschild", slot = "INVTYPE_SHIELD", klasse = 4, unterklasse = 6, ruestung = 100, stufeMin = 1 })
 M.Item(9011, { name = "Pläne: Kupferkettenweste", klasse = 9, unterklasse = 4, zeilen = { "Benötigt Schmiedekunst (1)" } })
 
 local function Login() M.Feuer("PLAYER_LOGIN"); M.Feuer("PLAYER_ENTERING_WORLD"); M.Timer() end
@@ -114,6 +119,10 @@ elseif rolle == "daniel" then
     -- Bankcharakter (nur Lager) mit Kupferbarren und leerem Brust-Slot
     ["Bankie-Forever"] = { name = "Bankie", realm = "Forever", klasse = "WARRIOR", stufe = 30, berufe = {},
       ausruestung = {}, taschen = { [2840] = 40 }, aktualisiert = time() - 60 },
+    -- Hexenmeister mit Zweihand-Stab; alter Datenstand ohne gespeicherten Slot-Typ
+    ["Gomez-Forever"] = { name = "Gomez", realm = "Forever", klasse = "WARLOCK", stufe = 23, geschlecht = 2, berufe = {},
+      ausruestung = { [16] = { link = M.Link(9023), stufeMin = 18 }, [5] = { link = M.Link(9001), ruestung = 30, stufeMin = 12 } },
+      aktualisiert = time() - 60 },
     -- früher erfasster, jetzt ausgeschlossener Charakter
     ["Altchar-Forever"] = { name = "Altchar", realm = "Forever", klasse = "MAGE", stufe = 5, berufe = {},
       ausruestung = {}, aktualisiert = time() - 60 } } } } }
@@ -187,7 +196,7 @@ elseif rolle == "daniel" then
   tt = Tooltip(9010)
   Pruefe(not Enthaelt(tt, "Priesterin"), "Kettenhaube: Priesterin trägt keine Kette")
   tt = Tooltip(9004)
-  Pruefe(Enthaelt(tt, "Daniels Paladin (Paladinname), trägt aktuell Lumpiges Wams |cff999999(Stand vor 3 Tag(en))"), "Alte Daten tragen ihren Stand")
+  Pruefe(Enthaelt(tt, "Daniels Paladin (Paladinname), trägt aktuell Lumpiges Wams |cff999999(Rüstung 20 statt 20)|r |cff999999(Stand vor 3 Tag(en))"), "Alte Daten tragen ihren Stand")
 
   -- Leiste läuft weiter
   t = Befehl("leiste")
@@ -221,8 +230,22 @@ elseif rolle == "daniel" then
   Pruefe(db.skalierung == nil and math.abs(x3 - 500) < 0.01 and math.abs(y3 - 120) < 0.01, "/ltm reset setzt Position und Größe zurück")
   t = Befehl("daten")
   print(t)
-  Pruefe(Enthaelt(t, "Daniel (du): 3 Charakter(e), 3 Berufe, 2 Rezepte"), "/ltm daten: Daniels Zählung (mit Bankie, Kochkunst)")
+  Pruefe(Enthaelt(t, "Daniel (du): 4 Charakter(e), 3 Berufe, 2 Rezepte"), "/ltm daten: Daniels Zählung (mit Bankie, Gomez, Kochkunst)")
   Pruefe(Enthaelt(t, "Julia: 1 Charakter(e), 2 Berufe, 3 Rezepte"), "/ltm daten: Julias Zählung (mit Erster Hilfe)")
+  -- Kinderkrankheiten 28.11.: Waffen, gebundene Gegenstände, Reihenfolge
+  tt = Tooltip(9020)
+  Pruefe(not Enthaelt(tt, "Gomez"), "Dolch: Hexenmeister mit Zweihand-Stab bekommt keinen Hinweis (Nebenhand belegt)")
+  tt = Tooltip(9025)
+  Pruefe(not Enthaelt(tt, "Gomez"), "Schild: nicht für Zweihand-Träger")
+  tt = Tooltip(9024)
+  Pruefe(Enthaelt(tt, "Könnte brauchen: Daniels Hexenmeister (Gomez), trägt aktuell Stab des Lehrlings |cff999999(Stufe 21 statt 18)"), "Besserer Stab: Hinweis mit Vergleich")
+  tt = Tooltip(9021)
+  Pruefe(not Enthaelt(tt, "Könnte brauchen"), "Seelengebundene Robe: keine Hinweise")
+  tt = Tooltip(9005)
+  local p1 = tt:find("Priesterin", 1, true); local p2 = tt:find("Hexenmeister", 1, true)
+  Pruefe(p1 and p2, "Weiße Leinenrobe: Priesterin und Hexenmeister")
+  Pruefe(LeuchtturmVergleich1.shown and LeuchtturmVergleich2.shown, "zwei Vergleichs-Tooltips bei zwei Kandidaten")
+
   -- Tooltip zeigt Vorrat bei Materialien
   tt = Tooltip(2589)
   Pruefe(Enthaelt(tt, "Vorrat: Priestername: 8 Taschen, 20 Bank"), "Tooltip: Vorrat bei Leinenstoff")

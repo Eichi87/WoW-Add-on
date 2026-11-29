@@ -1,4 +1,4 @@
-# Leuchtturm – Übergabe (Stand 28.11.2026, v0.5.0)
+# Leuchtturm – Übergabe (Stand 29.11.2026, v0.5.1)
 
 Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn möglich).
 - Klassen-Leiste (v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber, keine Automatisierung.
@@ -30,6 +30,8 @@ Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn mög
 - Krieger-Schlachtruf warnt nur im Kampf, alle anderen Einträge auch außerhalb.
 - Klick wirkt immer auf den Spieler selbst (unit = player).
 - Nach Ladebildschirm 3 s Ruhe, Warnton höchstens 1×/s.
+- v0.5.1: Daniel (29.11.): „95 % des Rüstungswertes oder der Mindeststufe, nach oben offen“ – gilt jetzt für beide Vergleiche (vorher Mindeststufe ≥ 100 %).
+- v0.5.1: Mehrere Kandidaten: Zeilen nach Upgrade-Größe sortiert, Vergleichs-Tooltips für die ersten zwei, Rest als „… und N weitere“.
 - v0.5.0: Kochen/Erste Hilfe auf Daniels Wunsch wieder dabei (weicht von „komplett ignorieren“ aus dem Auftrag ab). Stoff zählt damit auch für Erste Hilfe, aber nur solange ein Verband noch orange/gelb ist. Angeln bleibt ignoriert, weil es keine Rezepte hat.
 - v0.5.0: Bank nur beim Bankbesuch lesbar; gelesen werden Bankfach −1, Bankbeutel nach den Taschen, Material-/Charakter-Bankfächer aus `Enum.BagIndex`, soweit vorhanden. Gespeichert wird nur Anzahl je Gegenstands-ID.
 - v0.5.0: `nurLager` statt Ausschluss für den Bankcharakter, damit sein Vorrat sichtbar bleibt; `ausschliessen`/`/ltm vergessen` blenden einen Charakter überall aus.
@@ -53,7 +55,9 @@ Paladin Tank, Druide Tank, Priester Heilig; Krieger, Jäger, Magier, Hexenmeiste
 - 28.11.2026 zweiter Ingame-Test v0.4.1 (Daniel): grundsätzlich lauffähig, „ein paar Kinderkrankheiten“ (Details stehen noch aus). Wunsch: Buff-Leiste verschieben und skalieren.
 - v0.4.2: `/ltm verschieben` (Griff: ziehen + Mausrad), `/ltm groesse <Prozent>`, `/ltm reset` setzt auch die Größe zurück. Position wird als Mitte in Bildschirm-Einheiten gespeichert (`LeuchtturmCharDB.leiste.mitte`, `.skalierung`), damit die Größe die Leiste nicht verschiebt; alte `position` wird weiter gelesen.
 - v0.5.0 (Daniels Wünsche vom 28.11.): Kochen und Erste Hilfe als Nebenberufe (Rezepte immer, Material nur bei orange/gelb), Taschen- und Bankinhalte je Charakter mit „Vorrat“-Zeile in Loot-Hinweisen und Tooltips, Charaktere ausnehmen (`nurLager`, `ausschliessen`, `/ltm vergessen`, `/ltm erinnern`).
-- `tests/alle_tests.sh`: 96 Prüfungen, alle bestanden.
+- 29.11.2026 Kinderkrankheit (Daniel): Schurkendolch zeigte „Könnte brauchen: Hexenmeister, Slot leer“, obwohl er einen Stab trägt.
+- v0.5.1 behebt das: Zweihänder belegt auch die Nebenhand, Einhand in der Nebenhand nur für Beidhänder, Schild/Nebenhand nie neben einem Zweihänder. Gebundene Gegenstände ohne Hinweis. 95-%-Regel jetzt auch für die Mindeststufe. Leerer Slot zählt nur, wenn Ausrüstung erfasst ist. Reihenfolge nach Upgrade-Größe, Vergleichstext „Rüstung x statt y“/„Stufe x statt y“, höchstens 4 Zeilen, Vergleichs-Tooltips für die ersten zwei. Eigene Vergleichs-Tooltips lösen keine Hinweise mehr aus (blendeten sich sonst gegenseitig aus).
+- `tests/alle_tests.sh`: 102 Prüfungen, alle bestanden.
 
 ## Offene Punkte
 1. Kinderkrankheiten aus dem zweiten Ingame-Test (28.11.) beschreiben lassen und beheben; Verschieben/Skalieren ingame prüfen.

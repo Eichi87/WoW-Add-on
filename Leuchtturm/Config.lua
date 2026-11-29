@@ -74,6 +74,7 @@ Leuchtturm_Config = {
     beute    = { aktiv = true, sperreSekunden = 60,      -- Hinweise beim Looten
                  nebenberufFarben = { "orange", "gelb" } }, -- Kochen/Erste Hilfe: Material nur bei diesen Farben
     tooltip  = { aktiv = true, vergleiche = 2,           -- "Könnte brauchen" + Vergleichs-Tooltips
+                 maxZeilen = 4,                          -- höchstens so viele "Könnte brauchen"-Zeilen
                  altWarnungStunden = 24,                 -- ab diesem Alter steht der Datenstand dabei
                  vorrat = true },                        -- "Vorrat: Gomez 12 Bank" bei Materialien
     abgleich = { aktiv = true, meldungBeimLogin = true },-- Daten der anderen über Index.lua

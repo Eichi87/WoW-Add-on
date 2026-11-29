@@ -65,7 +65,11 @@ function Frame:GetFrameLevel() return 1 end
 function Frame:GetRight() return 600 end
 function Frame:IsPlaying() return false end
 function Frame:ClearLines() self.lines = {}; self.item = nil end
-function Frame:AddLine(t) self.lines[#self.lines + 1] = t end
+function Frame:AddLine(t)
+  self.lines[#self.lines + 1] = t
+  if self.name then local text = t; _G[self.name .. "TextLeft" .. #self.lines] = { GetText = function() return text end } end
+end
+function Frame:GetName() return self.name end
 function Frame:NumLines() return #self.lines end
 function Frame:GetItem() if self.item then return M.items[self.itemID].name, self.item end end
 function Frame:SetHyperlink(link)

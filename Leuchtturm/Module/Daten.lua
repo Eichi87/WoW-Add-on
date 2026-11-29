@@ -339,12 +339,13 @@ ns:RegistriereModul({
           local info = W.ItemInfo(link)
           local alt = c.ausruestung[slot]
           if info then
-            c.ausruestung[slot] = { link = link, ruestung = info.ruestung, stufeMin = info.stufeMin }
+            c.ausruestung[slot] = { link = link, ruestung = info.ruestung, stufeMin = info.stufeMin, slot = info.slot }
           elseif not (alt and alt.link == link) then
             c.ausruestung[slot] = { link = link }  -- Werte folgen beim nächsten Durchlauf
             Spaeter(2, function() local i2 = W.ItemInfo(link)
               if i2 and c.ausruestung[slot] and c.ausruestung[slot].link == link then
                 c.ausruestung[slot].ruestung, c.ausruestung[slot].stufeMin = i2.ruestung, i2.stufeMin
+                c.ausruestung[slot].slot = i2.slot
               end end)
           end
         else
