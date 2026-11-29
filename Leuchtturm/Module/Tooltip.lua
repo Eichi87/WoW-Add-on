@@ -9,8 +9,12 @@
   Bei Rezepten gilt das für den Ergebnis-Gegenstand.
 
   Anzeige:  Könnte brauchen: Julias Priesterin (Lyra), trägt aktuell Robe der Eule
-  Daneben öffnen sich bis zu zwei Vergleichs-Tooltips mit dem getragenen
-  Gegenstand (aus dem gespeicherten Item-Link, also mit allen Stats).
+  Reihenfolge: deutlichstes Upgrade zuerst (leerer Slot, dann größtes
+  Verhältnis neu/getragen); höchstens 4 Zeilen, der Rest als "… und N weitere".
+  Daneben öffnen sich Vergleichs-Tooltips für die ersten zwei mit dem
+  getragenen Gegenstand (aus dem gespeicherten Item-Link, mit allen Stats).
+  Gebundene Gegenstände (seelengebunden, beim Aufheben gebunden, Quest)
+  bekommen keine Zeilen – die kann niemand anderes bekommen.
   Der gerade gespielte Charakter wird nicht aufgeführt – für ihn zeigt
   das Spiel den Vergleich selbst (Shift).
 ]]
@@ -42,6 +46,19 @@ function T.ErgebnisVonRezept(info)
   return W.ItemInfo(r.name)
 end
 
+-- Text des gerade angezeigten Tooltips (zeigt im Gegensatz zum Link auch
+-- "Seelengebunden" bei Gegenständen in Taschen)
+function T.AngezeigteZeilen(tooltip)
+  local zeilen, name = {}, tooltip.GetName and tooltip:GetName()
+  if not name then return zeilen end
+  for i = 1, (tooltip.NumLines and tooltip:NumLines() or 0) do
+    local fs = _G[name .. "TextLeft" .. i]
+    local t = fs and fs.GetText and fs:GetText()
+    if type(t) == "string" and not ns.IstGeheim(t) then zeilen[#zeilen + 1] = t end
+  end
+  return zeilen
+end
+
 -- Wird der Gegenstand in irgendeinem gespeicherten Rezept gebraucht?
 function T.IstZutat(itemID)
   if not itemID then return false end
@@ -55,25 +72,30 @@ function T.IstZutat(itemID)
   return false
 end
 
--- Liste { eintrag, getragen } für einen Gegenstand
+-- Liste { eintrag, getragen, bewertung } für einen Gegenstand, deutlichstes
+-- Upgrade zuerst (leerer Slot, dann größtes Verhältnis neu/getragen)
 function T.Kandidaten(info)
   local ziel = info
   if info.rezept then ziel = T.ErgebnisVonRezept(info) end
-  if not (ziel and ziel.slot) then return {} end
+  if not (ziel and ziel.slot) then return {}, ziel end
   local liste = {}
   for _, e in ipairs(W.AlleCharaktere()) do
     if not W.IstAktuell(e) then
-      local ja, getragen = W.KoennteBrauchen(ziel, e.c)
-      if ja then liste[#liste + 1] = { eintrag = e, getragen = getragen } end
+      local ja, getragen, bewertung = W.KoennteBrauchen(ziel, e.c)
+      if ja then liste[#liste + 1] = { eintrag = e, getragen = getragen, bewertung = bewertung or 0 } end
     end
   end
-  return liste
+  table.sort(liste, function(a, b)
+    if a.bewertung ~= b.bewertung then return a.bewertung > b.bewertung end
+    return W.Bezeichnung(a.eintrag) < W.Bezeichnung(b.eintrag)
+  end)
+  return liste, ziel
 end
 
 ns:RegistriereModul({
   name  = "tooltip",
   titel = "Tooltip-Hinweise",
-  standard = { aktiv = true, vergleiche = 2, altWarnungStunden = 24, vorrat = true },
+  standard = { aktiv = true, vergleiche = 2, maxZeilen = 4, altWarnungStunden = 24, vorrat = true },
 
   init = function(ctx, einst)
     local vergleich = {}
@@ -91,8 +113,9 @@ ns:RegistriereModul({
       VergleichAus()
       if tooltip ~= GameTooltip then return end
       local anker = tooltip
-      for _, s in ipairs({ ShoppingTooltip2, ShoppingTooltip1 }) do
-        if s and s:IsShown() then anker = s break end
+      for _, n in ipairs({ "ShoppingTooltip2", "ShoppingTooltip1" }) do
+        local st = _G[n]
+        if st and st:IsShown() then anker = st break end
       end
       local n = 0
       for _, k in ipairs(liste) do
@@ -127,24 +150,33 @@ ns:RegistriereModul({
         local v = W.VorratText(info.id)
         if v then tooltip:AddLine(v, 0.31, 0.76, 0.97, true); tooltip:Show() end
       end
-      local liste = T.Kandidaten(info)
+      -- Gebundene Gegenstände (seelengebunden, beim Aufheben gebunden, Quest)
+      -- kann niemand anderes bekommen: keine "Könnte brauchen"-Zeilen
+      if W.IstGebunden(T.AngezeigteZeilen(tooltip)) then VergleichAus() return end
+      local liste, ziel = T.Kandidaten(info)
       if #liste == 0 then VergleichAus() return end
       local grenze = time() - einst.altWarnungStunden * 3600
-      for _, k in ipairs(liste) do
+      for i, k in ipairs(liste) do
+        if i > einst.maxZeilen then
+          tooltip:AddLine(("… und %d weitere (/ltm hinweis zeigt alle)"):format(#liste - einst.maxZeilen), 0.6, 0.6, 0.6)
+          break
+        end
         local getragen = k.getragen and W.LinkName(k.getragen.link) or "nichts in diesem Slot"
         local alt = ""
         if (k.eintrag.c.aktualisiert or 0) < grenze then
           alt = " |cff999999(Stand " .. W.Alter(k.eintrag.c.aktualisiert) .. ")|r"
         end
-        tooltip:AddLine(("Könnte brauchen: %s, trägt aktuell %s%s"):format(
-          W.Bezeichnung(k.eintrag), getragen, alt), 0.31, 0.76, 0.97, true)
+        tooltip:AddLine(("Könnte brauchen: %s, trägt aktuell %s |cff999999(%s)|r%s"):format(
+          W.Bezeichnung(k.eintrag), getragen, W.VergleichText(ziel, k.getragen), alt), 0.31, 0.76, 0.97, true)
       end
       tooltip:Show()
       ZeigeVergleich(tooltip, liste)
     end
 
     local function Verarbeite(tooltip)
-      if not (tooltip and tooltip.GetItem) then return end
+      -- nur der normale und der Link-Tooltip; nie unsere eigenen Vergleichs-
+      -- oder Blizzards Shopping-Tooltips (sonst blenden sie sich gegenseitig aus)
+      if not (tooltip and tooltip.GetItem) or (tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip) then return end
       local ok, _, link = pcall(tooltip.GetItem, tooltip)
       if not ok or ns.IstGeheim(link) then return end
       pcall(Ergaenze, tooltip, link)

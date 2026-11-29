@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.5.0)
+# Leuchtturm – Addon für WoW: Forever (v0.5.1)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -74,10 +74,14 @@ Kochen und Erste Hilfe werden als Nebenberufe erfasst (siehe unten), Angeln wird
   Charakter ein Upgrade wäre (z. B. Kupferkettenweste für den neuen Paladin).
 
 **Im Tooltip** jedes Gegenstands (bei Rezepten: des Ergebnis-Gegenstands) steht
-*Könnte brauchen: Julias Priesterin (Name), trägt aktuell Robe der Eule*, wenn Slot, Rüstungstyp,
-Klasse und Mindeststufe passen und der Rüstungswert mindestens 95 % des getragenen beträgt
-(Schmuck, Ringe, Hals, Umhang, Waffen: Mindeststufe statt Rüstung). Daneben öffnet sich der getragene
-Gegenstand als Vergleichs-Tooltip. Der gerade gespielte Charakter fehlt dort – für ihn vergleicht das
+*Könnte brauchen: Julias Priesterin (Name), trägt aktuell Robe der Eule (Rüstung 29 statt 30)*, wenn
+Slot, Rüstungstyp, Klasse und Mindeststufe passen und der Gegenstand mindestens 95 % des getragenen
+erreicht – bei Rüstung der Rüstungswert, bei Schmuck, Ringen, Hals, Umhang und Waffen die Mindeststufe.
+Waffen: Ein Zweihänder belegt beide Hände (dann keine Hinweise für Nebenhand, Schild oder Zweitwaffe),
+eine Einhandwaffe kommt nur bei Beidhändern (Krieger/Jäger ab 20, Schurke ab 10) in die Nebenhand.
+Gebundene Gegenstände (seelengebunden, beim Aufheben gebunden, Quest) bekommen keine Zeilen.
+Das deutlichste Upgrade steht oben, höchstens 4 Zeilen; für die ersten zwei öffnet sich der getragene
+Gegenstand als Vergleichs-Tooltip daneben. Der gerade gespielte Charakter fehlt dort – für ihn vergleicht das
 Spiel selbst (Shift). Bei Materialien und Rezepten steht im Tooltip außerdem der **Vorrat** der anderen
 Charaktere (z. B. „Vorrat: Gomez: 12 Bank").
 

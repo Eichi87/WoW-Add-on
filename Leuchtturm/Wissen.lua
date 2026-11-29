@@ -392,28 +392,94 @@ function W.KannTragen(info, c)
   return true
 end
 
--- Könnte c das brauchen? Liefert true und den getragenen Gegenstand des
--- Vergleichs-Slots ({ link, ruestung, stufeMin } oder nil = Slot leer).
--- Regel: Rüstungs-Slots ≥ 95 % des getragenen Rüstungswerts (nach oben
--- offen), sonst Mindeststufe ≥ Mindeststufe des getragenen Gegenstands.
--- Bei zwei Slots (Ringe, Schmuck, Einhand) zählt der schwächere.
+-- Beidhändig kämpfen (Classic): ab welcher Stufe die Nebenhand eine Waffe tragen darf
+local BEIDHAENDIG = { WARRIOR = 20, ROGUE = 10, HUNTER = 20 }
+
+-- Slot-Typ eines getragenen Gegenstands (gespeichert oder aus dem Link)
+local function GetragenSlot(g)
+  if not g then return nil end
+  if g.slot then return g.slot end
+  local i = g.link and W.ItemInfo(g.link)
+  return i and i.slot
+end
+
+-- Welche getragenen Slots kommen für den Vergleich in Frage?
+-- Liefert eine Liste von Slot-Nummern oder nil (= passt nicht).
+local function VergleichsSlots(info, c)
+  local slots = SLOTS[info.slot]
+  if not slots then return nil end
+  local aus = c.ausruestung or {}
+  local zweihand = GetragenSlot(aus[16]) == "INVTYPE_2HWEAPON"
+  local beid = BEIDHAENDIG[c.klasse] and (c.stufe or 1) >= BEIDHAENDIG[c.klasse]
+  if info.slot == "INVTYPE_WEAPON" then
+    -- Einhand: Nebenhand nur für Beidhänder, und nie neben einem Zweihänder
+    if beid and not zweihand then return { 16, 17 } end
+    return { 16 }
+  elseif info.slot == "INVTYPE_WEAPONOFFHAND" then
+    if not beid or zweihand then return nil end
+    return { 17 }
+  elseif info.slot == "INVTYPE_SHIELD" or info.slot == "INVTYPE_HOLDABLE" then
+    if zweihand then return nil end               -- würde den Zweihänder verdrängen
+    return { 17 }
+  end
+  return slots
+end
+
+-- Könnte c das brauchen? Liefert true, den getragenen Gegenstand des
+-- Vergleichs-Slots ({ link, ruestung, stufeMin } oder nil = Slot leer) und
+-- eine Bewertung (größer = deutlicheres Upgrade, für die Reihenfolge).
+-- Regel (Daniel, 28.11.): Rüstungs-Slots Rüstungswert ≥ 95 % des getragenen,
+-- übrige Slots Mindeststufe ≥ 95 % der getragenen, jeweils nach oben offen.
+-- Bei zwei Slots (Ringe, Schmuck, Einhand bei Beidhändern) zählt der schwächere.
+-- Ein leerer Slot zählt nur, wenn die Ausrüstung des Charakters überhaupt erfasst ist.
 W.SCHWELLE = 0.95
 function W.KoennteBrauchen(info, c)
   if not W.KannTragen(info, c) then return false end
-  local slots = SLOTS[info.slot]
+  local slots = VergleichsSlots(info, c)
+  if not slots then return false end
+  if not (c.ausruestung and next(c.ausruestung)) then return false end   -- nichts erfasst
   local ruestungsSlot = RUESTUNGS_SLOT[info.slot] == true
   local schwaechster, schwaecherWert
   for _, s in ipairs(slots) do
-    local g = c.ausruestung and c.ausruestung[s]
-    if not g then return true, nil end               -- freier Slot
+    local g = c.ausruestung[s]
+    if not g then return true, nil, math.huge end      -- freier Slot
     local wert = ruestungsSlot and (g.ruestung or 0) or (g.stufeMin or 0)
     if not schwaecherWert or wert < schwaecherWert then schwaechster, schwaecherWert = g, wert end
   end
-  if ruestungsSlot then
-    if (schwaecherWert or 0) <= 0 then return true, schwaechster end
-    if (info.ruestung or 0) >= W.SCHWELLE * schwaecherWert then return true, schwaechster end
-  else
-    if (info.stufeMin or 0) >= (schwaecherWert or 0) then return true, schwaechster end
+  local neu = ruestungsSlot and (info.ruestung or 0) or (info.stufeMin or 0)
+  if ruestungsSlot and (schwaecherWert or 0) <= 0 then return true, schwaechster, math.huge end
+  if neu >= W.SCHWELLE * (schwaecherWert or 0) then
+    local bewertung = (schwaecherWert or 0) > 0 and neu / schwaecherWert or math.huge
+    return true, schwaechster, bewertung
+  end
+  return false
+end
+
+-- Kurztext zum Vergleich, z. B. "Rüstung 29 statt 30" oder "Stufe 20 statt 12"
+function W.VergleichText(info, getragen)
+  if not getragen then return "Slot leer" end
+  if RUESTUNGS_SLOT[info.slot] then
+    return ("Rüstung %d statt %d"):format(info.ruestung or 0, getragen.ruestung or 0)
+  end
+  return ("Stufe %d statt %d"):format(info.stufeMin or 0, getragen.stufeMin or 0)
+end
+
+-- Ist der Gegenstand gebunden bzw. nicht weitergebbar? Prüft Tooltip-Zeilen.
+-- (Globale Texte können fehlen → nil; deshalb select statt ipairs)
+local GEBUNDEN = {}
+local function GebundenTexte(...)
+  for i = 1, select("#", ...) do
+    local t = select(i, ...)
+    if type(t) == "string" then GEBUNDEN[t] = true end
+  end
+end
+GebundenTexte(ITEM_SOULBOUND, ITEM_BIND_ON_PICKUP, ITEM_BIND_QUEST, ITEM_ACCOUNTBOUND,
+                     ITEM_BNETACCOUNTBOUND, ITEM_BIND_TO_ACCOUNT, ITEM_BIND_TO_BNETACCOUNT,
+                     "Seelengebunden", "Beim Aufheben gebunden", "Questgegenstand", "Accountgebunden",
+                     "Battle.net-Accountgebunden", "Soulbound", "Binds when picked up", "Quest Item")
+function W.IstGebunden(zeilen)
+  for _, z in ipairs(zeilen or {}) do
+    if GEBUNDEN[z] then return true end
   end
   return false
 end
