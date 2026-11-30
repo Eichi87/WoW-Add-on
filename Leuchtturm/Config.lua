@@ -77,7 +77,8 @@ Leuchtturm_Config = {
                  maxZeilen = 4,                          -- höchstens so viele "Könnte brauchen"-Zeilen
                  altWarnungStunden = 24,                 -- ab diesem Alter steht der Datenstand dabei
                  vorrat = true,                          -- "Vorrat bei anderen: 18 Stück" bei Materialien
-                 vorratZeilen = 3 },                     -- so viele Charaktere darunter, Rest zusammengefasst
+                 vorratZeilen = 3,                       -- so viele Charaktere darunter, Rest zusammengefasst
+                 materialien = true },                   -- Rezepte: Materialien und wer sie hat
     abgleich = { aktiv = true, meldungBeimLogin = true },-- Daten der anderen über Index.lua
 
     leiste = {

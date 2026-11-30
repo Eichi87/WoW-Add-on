@@ -6,7 +6,10 @@
    - Rüstungs-Slots: Rüstungswert ≥ 95 % des getragenen (nach oben offen)
    - Schmuck, Ringe, Hals, Umhang, Waffen, Distanz: Mindeststufe ≥ der
      des getragenen Gegenstands
-  Bei Rezepten gilt das für den Ergebnis-Gegenstand.
+  Bei Rezepten gilt das für den Ergebnis-Gegenstand. Rezepte zeigen
+  außerdem ihre Materialien und wer wie viel davon hat (alle Charaktere,
+  Taschen + Bank); Zutaten aus den gespeicherten Rezepten, sonst aus dem
+  Tooltip ("Benötigt: Leinenstoff (2), Grobes Garn").
 
   Anzeige:  Könnte brauchen: Julias Priesterin (Lyra), trägt aktuell Robe der Eule
   Reihenfolge: deutlichstes Upgrade zuerst (leerer Slot, dann größtes
@@ -25,25 +28,111 @@ local W = ns.W
 local T = {}
 ns.Tooltip = T
 
--- Ergebnis-Gegenstand eines Rezept-Gegenstands
-function T.ErgebnisVonRezept(info)
+-- Gespeicherte Daten zu einem Rezept-Gegenstand (von irgendeinem Charakter,
+-- der das Rezept kennt): { ergebnis, ergebnisLink, ergebnisInfo, zutaten }
+function T.RezeptDaten(info)
   local r = info.rezept
+  if not r then return nil end
   for _, e in ipairs(W.AlleCharaktere(true)) do
     local b = r.beruf and e.c.berufe and e.c.berufe[r.beruf]
     local rz = b and b.rezepte and b.rezepte[r.name]
-    if rz and rz.ergebnis then
-      local voll = W.ItemInfo(rz.ergebnisLink or rz.ergebnis)
-      if voll then return voll end
-      if rz.ergebnisInfo then
-        local k = {}
-        for a, v in pairs(rz.ergebnisInfo) do k[a] = v end
-        k.name, k.link = W.LinkName(rz.ergebnisLink), rz.ergebnisLink
-        return k
-      end
+    if rz then return rz end
+  end
+  return nil
+end
+
+-- Ergebnis-Gegenstand eines Rezept-Gegenstands
+function T.ErgebnisVonRezept(info)
+  local rz = T.RezeptDaten(info)
+  if rz and rz.ergebnis then
+    local voll = W.ItemInfo(rz.ergebnisLink or rz.ergebnis)
+    if voll then return voll end
+    if rz.ergebnisInfo then
+      local k = {}
+      for a, v in pairs(rz.ergebnisInfo) do k[a] = v end
+      k.name, k.link = W.LinkName(rz.ergebnisLink), rz.ergebnisLink
+      return k
     end
   end
   -- Niemand kennt das Rezept: Ergebnis trägt fast immer den Rezeptnamen
-  return W.ItemInfo(r.name)
+  return W.ItemInfo(info.rezept.name)
+end
+
+-- Zutaten aus dem Tooltip lesen (wenn noch niemand das Rezept kennt).
+-- Classic-Rezepte zeigen z. B. "Benötigt: Leinenstoff (2), Grobes Garn".
+-- Liste { {id, name, menge} }; nur wenn mindestens ein Teil ein bekannter
+-- Gegenstand ist (sonst war es z. B. "Benötigt Schneiderei (70)").
+function T.ZutatenAusZeilen(zeilen)
+  for _, z in ipairs(zeilen or {}) do
+    local rest = z:match("^Benötigt:%s*(.+)$") or z:match("^Reagenzien:%s*(.+)$")
+      or z:match("^Requires:?%s*(.+)$") or z:match("^Reagents:%s*(.+)$")
+    if rest then
+      local liste, bekannt = {}, false
+      for teil in rest:gmatch("[^,]+") do
+        teil = teil:gsub("^%s+", ""):gsub("%s+$", "")
+        local name, menge = teil:match("^(.-)%s*%((%d+)%)$")
+        name, menge = name or teil, tonumber(menge) or 1
+        local i = W.ItemInfo(name)
+        if i and i.id then bekannt = true end
+        liste[#liste + 1] = { id = i and i.id, name = name, menge = menge }
+      end
+      if bekannt then return liste end
+    end
+  end
+  return nil
+end
+
+-- Wer hat wie viel von einem Gegenstand? (alle Charaktere inkl. Lager und
+-- dem aktuellen, Taschen + Bank) → gesamt, { {name, anzahl} } größter zuerst
+function T.Bestand(itemID)
+  local gesamt, wer = 0, {}
+  if not itemID then return gesamt, wer end
+  for _, e in ipairs(W.AlleCharaktere(true)) do
+    local n = (e.c.taschen and e.c.taschen[itemID] or 0) + (e.c.bank and e.c.bank[itemID] or 0)
+    if n > 0 then
+      gesamt = gesamt + n
+      wer[#wer + 1] = { name = e.c.name or e.key, anzahl = n }
+    end
+  end
+  table.sort(wer, function(a, b)
+    if a.anzahl ~= b.anzahl then return a.anzahl > b.anzahl end
+    return a.name < b.name
+  end)
+  return gesamt, wer
+end
+
+-- Zeilen "Materialien je Herstellung" für einen Rezept-Gegenstand.
+-- Liste { text, genug } oder nil, wenn die Zutaten unbekannt sind.
+function T.MaterialZeilen(info, zeilen, maxChars)
+  local zutaten = {}
+  local rz = T.RezeptDaten(info)
+  if rz and rz.zutaten and next(rz.zutaten) then
+    for id, menge in pairs(rz.zutaten) do
+      local i = W.ItemInfo(id)
+      zutaten[#zutaten + 1] = { id = id, name = i and i.name or ("Gegenstand " .. id), menge = menge }
+    end
+    table.sort(zutaten, function(a, b) return a.name < b.name end)
+  else
+    zutaten = T.ZutatenAusZeilen(zeilen)
+    if not zutaten then return nil end
+  end
+  maxChars = maxChars or 3
+  local aus = {}
+  for _, z in ipairs(zutaten) do
+    if z.id then
+      local gesamt, wer = T.Bestand(z.id)
+      local teile = {}
+      for i, w in ipairs(wer) do
+        if i > maxChars then teile[#teile + 1] = ("+%d weitere"):format(#wer - maxChars) break end
+        teile[#teile + 1] = ("%s %d"):format(w.name, w.anzahl)
+      end
+      local wo = #teile > 0 and table.concat(teile, ", ") or "niemand"
+      aus[#aus + 1] = { text = ("   %s %d/%d: %s"):format(z.name, gesamt, z.menge, wo), genug = gesamt >= z.menge }
+    else
+      aus[#aus + 1] = { text = ("   %s ?/%d: unbekannt"):format(z.name, z.menge), genug = false }
+    end
+  end
+  return aus
 end
 
 -- Text des gerade angezeigten Tooltips (zeigt im Gegensatz zum Link auch
@@ -95,7 +184,7 @@ end
 ns:RegistriereModul({
   name  = "tooltip",
   titel = "Tooltip-Hinweise",
-  standard = { aktiv = true, vergleiche = 2, maxZeilen = 4, altWarnungStunden = 24, vorrat = true, vorratZeilen = 3 },
+  standard = { aktiv = true, vergleiche = 2, maxZeilen = 4, altWarnungStunden = 24, vorrat = true, vorratZeilen = 3, materialien = true },
 
   init = function(ctx, einst)
     local vergleich = {}
@@ -152,6 +241,17 @@ ns:RegistriereModul({
           for i, t in ipairs(z) do
             if i == 1 then tooltip:AddLine(t, 0.31, 0.76, 0.97)
             else tooltip:AddLine(t, 0.8, 0.8, 0.8) end
+          end
+          tooltip:Show()
+        end
+      end
+      -- Rezepte: Materialien je Herstellung und wer sie hat
+      if einst.materialien and info.rezept then
+        local m = T.MaterialZeilen(info, T.AngezeigteZeilen(tooltip), einst.vorratZeilen)
+        if m then
+          tooltip:AddLine("Materialien je Herstellung (Bestand/benötigt):", 0.31, 0.76, 0.97)
+          for _, z in ipairs(m) do
+            if z.genug then tooltip:AddLine(z.text, 0.4, 0.9, 0.4) else tooltip:AddLine(z.text, 1, 0.45, 0.45) end
           end
           tooltip:Show()
         end
