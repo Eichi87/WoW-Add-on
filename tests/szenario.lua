@@ -37,6 +37,7 @@ M.Item(9023, { name = "Stab des Lehrlings", slot = "INVTYPE_2HWEAPON", klasse = 
 M.Item(9024, { name = "Stab der Sterne", slot = "INVTYPE_2HWEAPON", klasse = 2, unterklasse = 10, stufeMin = 21 })
 M.Item(9025, { name = "Holzschild", slot = "INVTYPE_SHIELD", klasse = 4, unterklasse = 6, ruestung = 100, stufeMin = 1 })
 M.Item(9011, { name = "Pläne: Kupferkettenweste", klasse = 9, unterklasse = 4, zeilen = { "Benötigt Schmiedekunst (1)" } })
+M.Item(9012, { name = "Muster: Leinenhemd", klasse = 9, unterklasse = 2, zeilen = { "Benötigt Schneiderei (1)", "Benötigt: Leinenstoff (2), Grobes Garn" } })
 
 local function Login() M.Feuer("PLAYER_LOGIN"); M.Feuer("PLAYER_ENTERING_WORLD"); M.Timer() end
 local function Fenster(f) M.fenster = f; M.Feuer("TRADE_SKILL_SHOW"); M.Timer() end
@@ -251,6 +252,21 @@ elseif rolle == "daniel" then
   -- Tooltip zeigt Vorrat bei Materialien
   tt = Tooltip(2589)
   Pruefe(Enthaelt(tt, "Vorrat bei anderen: 28 Stück") and Enthaelt(tt, "Priestername: 28 (8 im Inventar, 20 in der Bank)"), "Tooltip: Vorrat bei Leinenstoff")
+  -- Rezept-Tooltip: Materialien aus gespeichertem Rezept
+  tt = Tooltip(9011)
+  print(tt)
+  Pruefe(Enthaelt(tt, "Materialien je Herstellung (Bestand/benötigt):"), "Rezept-Tooltip: Materialien-Kopfzeile")
+  Pruefe(Enthaelt(tt, "   Kupferbarren 40/8: Bankie 40"), "Rezept-Tooltip: Kupferbarren beim Bankcharakter")
+  -- Niemand kennt das Rezept: Zutaten aus dem Tooltip
+  tt = Tooltip(9012)
+  print(tt)
+  Pruefe(Enthaelt(tt, "   Leinenstoff 28/2: Priestername 28"), "Rezept-Tooltip: Zutaten aus dem Tooltip gelesen")
+  Pruefe(Enthaelt(tt, "   Grobes Garn ?/1: unbekannt"), "Rezept-Tooltip: unbekannte Zutat")
+  -- Profession-Anforderung allein ist keine Zutatenliste
+  Pruefe(MOCK.ns.Tooltip.ZutatenAusZeilen({ "Benötigt Schneiderei (70)", "Benötigt: Schneiderei (70)" }) == nil, "Berufs-Anforderung wird nicht als Zutat gelesen")
+  -- Muster ohne Wissen und ohne Zutatenzeile: keine Materialien
+  tt = Tooltip(9006)
+  Pruefe(not Enthaelt(tt, "Materialien je"), "Rezept ohne bekannte Zutaten: keine Materialien-Zeile")
   -- Begrenzung: höchstens N Charaktere, Rest zusammengefasst
   do
     local W = MOCK.ns.W

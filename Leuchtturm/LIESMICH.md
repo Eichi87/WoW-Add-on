@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.5.2)
+# Leuchtturm – Addon für WoW: Forever (v0.5.3)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -90,6 +90,17 @@ Vorrat bei anderen: 18 Stück
    Gomez: 12 (8 im Inventar, 4 in der Bank)
    Guile: 6 im Inventar
 ```
+
+**Rezepte im Tooltip** zeigen zusätzlich ihre Materialien und wer wie viel davon hat (alle Charaktere
+inklusive dir und den Bankcharakteren, Taschen + Bank), grün wenn genug da ist, sonst rot:
+```
+Materialien je Herstellung (Bestand/benötigt):
+   Kupferbarren 14/8: Bankie 10, Guile 4
+   Grobes Garn 0/2: niemand
+```
+Die Zutaten kommen aus den gespeicherten Rezepten. Kennt noch niemand das Rezept, liest Leuchtturm sie aus
+dem Tooltip („Benötigt: …"); steht dort keine Zutatenliste, entfällt der Block. Abschaltbar mit
+`materialien = false` unter `tooltip` in der Config.
 
 **Charaktere ausnehmen** (in `Config.lua` beim Charakter):
 - `nurLager = true` – z. B. der Bankcharakter: Taschen und Bank zählen als Vorrat, er selbst bekommt

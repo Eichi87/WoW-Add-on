@@ -1,4 +1,4 @@
-# Leuchtturm – Übergabe (Stand 29.11.2026, v0.5.2)
+# Leuchtturm – Übergabe (Stand 30.11.2026, v0.5.3)
 
 Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn möglich).
 - Klassen-Leiste (v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber, keine Automatisierung.
@@ -31,7 +31,8 @@ Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn mög
 - Klick wirkt immer auf den Spieler selbst (unit = player).
 - Nach Ladebildschirm 3 s Ruhe, Warnton höchstens 1×/s.
 - v0.5.1: Daniel (29.11.): „95 % des Rüstungswertes oder der Mindeststufe, nach oben offen“ – gilt jetzt für beide Vergleiche (vorher Mindeststufe ≥ 100 %).
-- v0.5.2: Daniel (29.11.) fand „Guile: 6 Taschen“ missverständlich und wählte Variante B: Kopfzeile „Vorrat bei anderen: N Stück“, darunter je Charakter „X im Inventar“/„in der Bank“, größter zuerst, höchstens 3 (Config `vorratZeilen`), Rest zusammengefasst. Lager-Charaktere zählen mit. Offen: ob Rezept-Tooltips zusätzlich die Materialien zeigen sollen.
+- v0.5.3: Daniel (30.11.) wollte im Rezept-Tooltip die Materialien sehen: Block „Materialien je Herstellung (Bestand/benötigt)“, je Zutat Bestand aller Charaktere (inkl. aktueller und Lager, Taschen + Bank) und bis zu 3 Besitzer. Zutaten aus gespeicherten Rezepten, sonst aus der Tooltip-Zeile „Benötigt: …“ (im echten Client ungeprüft). Config `tooltip.materialien`.
+- v0.5.2: Daniel (29.11.) fand „Guile: 6 Taschen“ missverständlich und wählte Variante B: Kopfzeile „Vorrat bei anderen: N Stück“, darunter je Charakter „X im Inventar“/„in der Bank“, größter zuerst, höchstens 3 (Config `vorratZeilen`), Rest zusammengefasst. Lager-Charaktere zählen mit. 
 - v0.5.1: Mehrere Kandidaten: Zeilen nach Upgrade-Größe sortiert, Vergleichs-Tooltips für die ersten zwei, Rest als „… und N weitere“.
 - v0.5.0: Kochen/Erste Hilfe auf Daniels Wunsch wieder dabei (weicht von „komplett ignorieren“ aus dem Auftrag ab). Stoff zählt damit auch für Erste Hilfe, aber nur solange ein Verband noch orange/gelb ist. Angeln bleibt ignoriert, weil es keine Rezepte hat.
 - v0.5.0: Bank nur beim Bankbesuch lesbar; gelesen werden Bankfach −1, Bankbeutel nach den Taschen, Material-/Charakter-Bankfächer aus `Enum.BagIndex`, soweit vorhanden. Gespeichert wird nur Anzahl je Gegenstands-ID.
