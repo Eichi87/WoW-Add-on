@@ -1,4 +1,4 @@
-# Leuchtturm – Übergabe (Stand 02.12.2026, v0.6.1)
+# Leuchtturm – Übergabe (Stand 02.12.2026, v0.7.0)
 
 Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn möglich).
 - Klassen-Leiste (v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber, keine Automatisierung.
@@ -29,6 +29,7 @@ Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn mög
 - Rolle statt Spec als Hauptfilter (Tank/Heiler/DD, ohne Angabe = DD).
 - Krieger-Schlachtruf warnt nur im Kampf, alle anderen Einträge auch außerhalb.
 - Klick wirkt auf den Spieler selbst (unit = player), nur Proc-Buttons (Schattenblitz) wirken aufs Ziel (unit = target).
+- v0.7.0: Daniel (02.12.) will die Gnom-Volksfähigkeit Entfesselungskünstler, wenn sein Gnom bewegungsunfähig ist. Neue Config-Liste `module.leiste.alle` (Einträge für jede Klasse, angehängt an die Klassenliste) und Leisten-Art `befreien`; Feld `voelker = { "Gnome" }` (über `UnitRace`, zweiter Wert) plus „nur wenn im Zauberbuch“. Welche von Daniels Chars ein Gnom ist, muss deshalb nicht in der Config stehen. Button blass mit Abklingzeit; gefesselt + bereit → türkis pulsierend, Weckerton, Bildschirmtext. Erkennung über vier Wege, jeder reicht: (1) `C_LossOfControl` (`GetActiveLossOfControlData*`, sonst `GetNumEvents/GetEventInfo`), Art `ROOT`/`SNARE`; ist nur die Anzahl lesbar, steht „Art gesperrt“ in der Diagnose. (2) `GetUnitSpeed` Laufgeschwindigkeit < 95 % von `BASE_MOVEMENT_SPEED` (7). (3) Debuff-Namen aus der Config (nur ohne Aurensperre). (4) `hooksecurefunc` auf `MoveForwardStart` usw.: Taste ≥ 0,4 s gedrückt und aktuelle Geschwindigkeit 0 → Wurzeln; nicht bei gegenläufigen Tasten oder wenn der Kontrollverlust lesbar eine andere Art (Betäubung, Furcht …) meldet. Abklingzeit aus `C_Spell.GetSpellCooldown`, sonst ab eigenem Cast geschätzt (Startwert 105 s, gelernt). `/ltm fessel` schaltet ein Chat-Protokoll an (gespeichert je Charakter), `/ltm leiste` zeigt Wege und Treffer. Was in Forever im Kampf lesbar ist, ist ungeprüft. Nicht abgedeckt: Laufen mit beiden Maustasten und Autolauf (Weg 4 kennt nur die Tasten).
 - Nach Ladebildschirm 3 s Ruhe, Warnton höchstens 1×/s.
 - v0.6.1: Daniel (02.12.) wunderte sich, dass der Dämon-Button den Leerwandler beschwört (erster bekannter aus der Config, nur bei Klick). Jetzt merkt sich die Leiste je Charakter den zuletzt selbst beschworenen Begleiter (`LeuchtturmCharDB.leiste.letzter[Titel]`, aus `UNIT_SPELLCAST_SUCCEEDED`) und legt ihn auf Linksklick; Umbelegung erst außerhalb des Kampfes. Config-Reihenfolge nur noch Startwert.
 - v0.6.0: Daniel (02.12.) will als Hexer (Gomez) deutlich sehen, wenn Schattentrance procct. Neue Leisten-Art `proc`: Button blass, bei Proc violett pulsierend mit Restzeit, Weckerton (`SOUNDKIT.ALARM_CLOCK_WARNING_3`, sonst Raid-Warnung) und Bildschirmtext mit Icon; Klick = Schattenblitz aufs Ziel. Erkennung über drei Wege, jeder reicht: Aura „Schattentrance“/ID 17941 (nur ohne Kampfsperre), `SPELL_ACTIVATION_OVERLAY_GLOW_SHOW/HIDE` bzw. `SPELL_ACTIVATION_OVERLAY_SHOW/HIDE` (geschützt angemeldet, Zeitlimit Dauer + 1 s, Schattenblitz-Cast nimmt es zurück) und Zauberzeit von Schattenblitz = 0 (`C_Spell.GetSpellInfo().castTime`). Meldet die Zauberzeit länger als 1 s „sofort“, obwohl die Aura lesbar fehlt, wird dieser Weg für die Sitzung abgeschaltet. Welche Wege in Forever wirklich ankommen, ist ungeprüft; `/ltm leiste` zeigt es. Kein Blizzard-Overlay-Glow am sicheren Button (Taint-Risiko im Kampf), eigener Rahmen.
@@ -63,9 +64,11 @@ Paladin Tank, Druide Tank, Priester Heilig; Krieger, Jäger, Magier, Hexenmeiste
 - v0.5.1 behebt das: Zweihänder belegt auch die Nebenhand, Einhand in der Nebenhand nur für Beidhänder, Schild/Nebenhand nie neben einem Zweihänder. Gebundene Gegenstände ohne Hinweis. 95-%-Regel jetzt auch für die Mindeststufe. Leerer Slot zählt nur, wenn Ausrüstung erfasst ist. Reihenfolge nach Upgrade-Größe, Vergleichstext „Rüstung x statt y“/„Stufe x statt y“, höchstens 4 Zeilen, Vergleichs-Tooltips für die ersten zwei. Eigene Vergleichs-Tooltips lösen keine Hinweise mehr aus (blendeten sich sonst gegenseitig aus).
 - v0.6.0: Schattentrance-Meldung für den Hexenmeister (siehe Entscheidungen), Test `hexer` mit 16 Prüfungen.
 - v0.6.1: Dämon-Button merkt den zuletzt beschworenen Dämon (+2 Prüfungen).
-- `tests/alle_tests.sh`: 131 Prüfungen, alle bestanden.
+- v0.7.0: Entfesselungskünstler (Tests `gnom` mit 23 und `keingnom` mit 2 Prüfungen).
+- `tests/alle_tests.sh`: 156 Prüfungen, alle bestanden.
 
 ## Offene Punkte
+0. v0.7.0 ingame prüfen (Gnom): leuchtet Entfesselungskünstler bei Wurzeln und Verlangsamung, über welchen Weg (`/ltm fessel`, `/ltm leiste`), Fehlalarme (z. B. Betäubung, Reittier, Wasser)?
 0. v0.6.0 ingame prüfen (Gomez): leuchtet Schattentrance im Kampf, über welchen Weg (`/ltm leiste`), Ton/Text deutlich genug, trifft der Klick das Ziel.
 1. Kinderkrankheiten aus dem zweiten Ingame-Test (28.11.) beschreiben lassen und beheben; Verschieben/Skalieren ingame prüfen.
 2. v0.5.0 ingame prüfen: Bank-Erfassung (welche Bankfächer Forever hat, `/ltm daten` zeigt „Bank vor …“), Vorrat-Zeile, Kochen/Erste Hilfe, Bankcharakter mit `nurLager`.

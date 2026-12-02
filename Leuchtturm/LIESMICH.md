@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.6.1)
+# Leuchtturm – Addon für WoW: Forever (v0.7.0)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -30,7 +30,8 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
 |------------------|-------------------------------------------------------------------|
 | `/ltm`           | erkannter Charakter, Klasse, Rolle, Spec, aktive Module, Befehle  |
 | `/ltm leiste`    | alle Einträge der Leiste und Status (zeigt auch falsche Namen)    |
-| `/ltm test`      | Warnungen der Leiste durchspielen (Procs leuchten 10 s)           |
+| `/ltm test`      | Warnungen der Leiste durchspielen (Procs leuchten 10 s, Entfesselungskünstler 8 s) |
+| `/ltm fessel`    | Protokoll an/aus: jede Erkennung von Wurzeln/Verlangsamung erscheint im Chat |
 | `/ltm verschieben` | Leiste entsperren: ziehen = verschieben, Mausrad = Größe; nochmal eingeben = fertig |
 | `/ltm groesse 80` | Größe der Leiste in Prozent (50–250)                            |
 | `/ltm reset`     | Leiste zurück in die Bildschirmmitte, Größe 100 %                 |
@@ -63,6 +64,15 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
   drei Wegen, jeder reicht: Buff „Schattentrance" (außerhalb der Kampfsperre), das Leuchten-Signal
   des Spiels und die Zauberzeit von Schattenblitz (fällt bei Proc auf 0). `/ltm leiste` zeigt,
   welche Wege im Spiel funktionieren und wie oft es seit dem Login geprocct hat.
+- **Gnom: Entfesselungskünstler** (seit v0.7, für jede Klasse). Bist du festgewurzelt oder
+  verlangsamt und ist die Volksfähigkeit bereit, leuchtet ihr Button **türkis**, dazu Weckerton und
+  „Wurzeln: Entfesselungskünstler – klicken!" (bzw. „Verlangsamung: …"). Linksklick wirkt sie.
+  Sonst ist der Button blass und zeigt die restliche Abklingzeit. Andere Völker sehen den Button nicht.
+  Erkannt wird auf vier Wegen, jeder reicht: Kontrollverlust-Meldung des Spiels (Art Wurzeln oder
+  Verlangsamung), Laufgeschwindigkeit unter normal, bekannte Debuff-Namen (Frostnova, Wucherwurzeln,
+  Netz, Kniesehne …, nur außerhalb der Kampfsperre) und „Bewegungstaste gedrückt, aber du bewegst dich
+  nicht" (nicht bei Betäubung/Furcht, soweit das Spiel das verrät). `/ltm leiste` zeigt, welche Wege
+  funktionieren und wie oft jeder gegriffen hat; `/ltm fessel` schreibt jede Erkennung in den Chat.
 
 ## Hinweissystem
 **Was gespeichert wird** (bei Login, Logout, jedem Ausrüstungswechsel, Stufen- und Skill-Änderung):
