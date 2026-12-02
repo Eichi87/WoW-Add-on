@@ -394,6 +394,140 @@ if rolle == "hexer" then
 end
 
 -- ============================================================================
+-- Gnom: Entfesselungskünstler bei Wurzeln/Verlangsamung (Wunsch 02.12.2026)
+if rolle == "gnom" then
+  M.spieler = { name = "Gomez", realm = "Forever", klasse = "WARLOCK", stufe = 23, sex = 2 }
+  local volk = "Gnome"
+  UnitRace = function() return "Gnom", volk end
+  C_Spell.GetSpellInfo = function(n)
+    if n == "Entfesselungskünstler" or n == 20589 then return { name = "Entfesselungskünstler", iconID = 132309, spellID = 20589, castTime = 0 } end
+  end
+  C_Spell.GetSpellName = function(id) if id == 20589 then return "Entfesselungskünstler" end end
+  local tempo, lauf = 0, 7
+  GetUnitSpeed = function() return tempo, lauf, 7, 4.7 end
+  local loc, locGesperrt = {}, false
+  C_LossOfControl = {
+    GetActiveLossOfControlDataCount = function() return #loc end,
+    GetActiveLossOfControlData = function(i) return { locType = loc[i] } end,
+  }
+  issecretvalue = function(v) return locGesperrt and (v == "ROOT" or v == "STUN") end
+  local debuffs, gesperrt = {}, false
+  C_UnitAuras.GetAuraDataByIndex = function(_, i, filter)
+    if filter == "HARMFUL" and debuffs[i] then return { name = debuffs[i] } end
+  end
+  C_Secrets = { ShouldAurasBeSecret = function() return gesperrt end }
+  local cd = nil   -- nil = Abklingzeit gesperrt (Schätzung), sonst { startTime, duration }
+  C_Spell.GetSpellCooldown = function() if cd == "gesperrt" then return nil end return cd or { startTime = 0, duration = 0 } end
+  local haken = {}
+  hooksecurefunc = function(name, f) haken[name] = f end
+  for _, n in ipairs({ "MoveForwardStart", "MoveForwardStop", "MoveBackwardStart", "MoveBackwardStop",
+                       "StrafeLeftStart", "StrafeLeftStop", "StrafeRightStart", "StrafeRightStop" }) do
+    _G[n] = function() end
+  end
+  local toene, texte = {}, {}
+  PlaySound = function(id) toene[#toene + 1] = id end
+  RaidNotice_AddMessage = function(_, t) texte[#texte + 1] = t end
+  M.LadeAddon(addon)
+  Login(); Ausgabe()
+  local uhr
+  for _, f in ipairs(M.alleFrames) do if f.scripts.OnUpdate then uhr = f end end
+  local function Tick(sek) M.Zeitsprung(sek or 0.2); uhr.scripts.OnUpdate(uhr, sek or 0.2) end
+  local knopf
+  for _, f in ipairs(M.alleFrames) do local a = rawget(f, "attr"); if a and a.spell1 == "Entfesselungskünstler" then knopf = f end end
+  Pruefe(knopf ~= nil and knopf.shown, "Gnom: Knopf Entfesselungskünstler auch beim Hexer (für alle Klassen)")
+  Pruefe(knopf and knopf.attr.unit == "player" and knopf.attr.type1 == "spell", "Klick wirkt Entfesselungskünstler auf dich")
+  local function Meldungen() return table.concat(texte, " ") end
+  Tick(4)
+  Pruefe(not Enthaelt(Meldungen(), "Entfesselungskünstler"), "frei: keine Meldung")
+  Pruefe(Enthaelt(Befehl("leiste"), "Entfesselungskünstler: frei, bereit"), "/ltm leiste: frei und bereit")
+  Befehl("fessel")
+
+  -- 1) Kontrollverlust ROOT (im Kampf)
+  M.kampf = true; M.Feuer("PLAYER_REGEN_DISABLED"); gesperrt = true
+  loc = { "ROOT" }; M.Feuer("LOSS_OF_CONTROL_ADDED"); Tick()
+  local t = Ausgabe()
+  Pruefe(Enthaelt(Meldungen(), "Wurzeln: Entfesselungskünstler – klicken!"), "Wurzeln (Kontrollverlust): Bildschirmtext")
+  Pruefe(Enthaelt(t, "Wurzeln erkannt über Kontrollverlust (ROOT)"), "Protokoll nennt Weg Kontrollverlust")
+  Pruefe(#toene > 0, "Wurzeln: Ton")
+  loc = {}; Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Entfesselungskünstler: frei"), "Wurzeln vorbei: wieder frei")
+
+  -- 2) Betäubung zählt nicht, auch nicht mit gedrückter Taste
+  loc = { "STUN" }; haken.MoveForwardStart(); Tick(); Tick(0.5)
+  Pruefe(Enthaelt(Befehl("leiste"), "Entfesselungskünstler: frei"), "Betäubung + Taste: kein Fehlalarm")
+  haken.MoveForwardStop(); loc = {}; Tick()
+
+  -- 3) Verlangsamung über die Laufgeschwindigkeit
+  local vorher = #texte
+  lauf = 3.5; Tick()
+  t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "Verlangsamung") and Enthaelt(t, "erkannt über Tempo"), "Verlangsamung über Tempo erkannt")
+  Pruefe(#texte == vorher + 1, "Verlangsamung: eine Meldung")
+  Tick(); Tick()
+  Pruefe(#texte == vorher + 1, "keine Dauermeldung, solange es anhält")
+
+  -- 4) Klick: Abklingzeit (geschätzt, Spiel sperrt), kein Leuchten mehr
+  cd = "gesperrt"
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "z", 20589); Tick()
+  t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "Abklingzeit noch 2m (geschätzt)"), "nach dem Wirken: Abklingzeit geschätzt (105 s)")
+  lauf = 7; Tick()
+  -- 5) Wurzeln während der Abklingzeit: keine Meldung
+  vorher = #texte
+  loc = { "ROOT" }; Tick()
+  Pruefe(#texte == vorher, "gefesselt, aber Abklingzeit: keine Meldung")
+  loc = {}; Tick(106); Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "frei, bereit"), "Abklingzeit abgelaufen: bereit")
+
+  -- 6) Kontrollverlust gesperrt: Wurzeln über Tastendruck ohne Bewegung
+  cd = nil
+  locGesperrt = true; loc = { "ROOT" }
+  haken.StrafeLeftStart(); tempo = 0; Tick(); Tick(0.5)
+  t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "Wurzeln") and Enthaelt(t, "erkannt über Tastendruck"), "Wurzeln über Tastendruck erkannt")
+  Pruefe(Enthaelt(t, "Kontrollverlust aktiv, Art gesperrt"), "Diagnose: Kontrollverlust-Art gesperrt")
+  tempo = 7; Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), ": frei"), "Bewegung wieder möglich: frei")
+  haken.StrafeLeftStop(); loc = {}; locGesperrt = false; Tick()
+  -- gegenläufige Tasten: Stillstand ist normal
+  haken.MoveForwardStart(); haken.MoveBackwardStart(); tempo = 0; Tick(); Tick(0.5)
+  Pruefe(Enthaelt(Befehl("leiste"), ": frei"), "vor + zurück gleichzeitig: kein Fehlalarm")
+  haken.MoveForwardStop(); haken.MoveBackwardStop()
+
+  -- 7) außerhalb der Sperre: Debuff nach Namen
+  M.kampf = false; M.Feuer("PLAYER_REGEN_ENABLED"); gesperrt = false
+  debuffs = { "Frostnova" }; Tick()
+  t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "erkannt über Debuff") and Enthaelt(t, "Debuffs lesbar"), "Debuff Frostnova erkannt")
+  Pruefe(Enthaelt(t, "Erkennungen seit Login: Debuff 1, Kontrollverlust 2, Tastendruck 1, Tempo 1"), "Diagnose zählt die Wege")
+  debuffs = {}; Tick()
+
+  -- 8) /ltm test lässt ihn leuchten
+  vorher = #texte
+  Befehl("test"); Tick(); Tick(2)
+  Pruefe(#texte > vorher and Enthaelt(Befehl("leiste"), "erkannt über Test"), "/ltm test zeigt Entfesselungskünstler")
+  Befehl("fessel")
+  Pruefe(LeuchtturmCharDB.leiste.fesselProtokoll == nil, "/ltm fessel schaltet das Protokoll wieder aus")
+end
+
+-- ============================================================================
+-- Kein Gnom: kein Knopf, obwohl der Eintrag für alle Klassen gilt
+if rolle == "keingnom" then
+  M.spieler = { name = "Guile", realm = "Forever", klasse = "WARRIOR", stufe = 20, sex = 2 }
+  UnitRace = function() return "Mensch", "Human" end
+  local alt = C_Spell.GetSpellInfo
+  C_Spell.GetSpellInfo = function(n)
+    if n == "Entfesselungskünstler" then return { name = n, iconID = 1, spellID = 20589 } end
+    return alt(n)
+  end
+  M.LadeAddon(addon); Login(); Ausgabe()
+  local knopf
+  for _, f in ipairs(M.alleFrames) do local a = rawget(f, "attr"); if a and a.spell1 == "Entfesselungskünstler" then knopf = f end end
+  Pruefe(knopf == nil or not knopf.shown, "Mensch: kein Entfesselungskünstler-Knopf")
+  Pruefe(Enthaelt(Befehl("leiste"), "Schlachtruf"), "Mensch-Krieger: Klassenleiste unverändert")
+end
+
+-- ============================================================================
 -- Nachgestellte Befunde aus Daniels erstem Ingame-Test (26.11.2026)
 if rolle == "ausgeschlossen" then
   M.spieler = { name = "Altchar", realm = "Forever", klasse = "MAGE", stufe = 5, sex = 2 }

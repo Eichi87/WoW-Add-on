@@ -27,7 +27,9 @@
      art        : "buff" (Standard), "waffe" (Waffenverzauberung),
                   "pet" (Begleiter), "zaehler" (Gegenstand in Taschen),
                   "munition" (angelegte Munition),
-                  "proc" (kurzer Proc, z. B. Schattentrance – leuchtet violett)
+                  "proc" (kurzer Proc, z. B. Schattentrance – leuchtet violett),
+                  "befreien" (Volksfähigkeit gegen Wurzeln/Verlangsamung,
+                  z. B. Entfesselungskünstler – leuchtet türkis)
      titel      : Anzeigename
      zauber     : Zaubername wie im Zauberbuch (deutscher Client!) oder
                   eine Liste – dann zählt jeder davon, gewirkt wird der
@@ -50,6 +52,15 @@
      meldung    : nur "proc": eigener Bildschirmtext (sonst "Titel! Zauber ist sofort")
      ton        : nur "proc": eigene Sound-ID (sonst Wecker-Ton)
      zauberzeit : nur "proc": false = Erkennung über Zauberzeit 0 abschalten
+     voelker    : optional, z. B. { "Gnome" } – nur bei diesem Volk (englischer
+                  Volksname des Spiels: Human, Dwarf, NightElf, Gnome, Orc, ...)
+     abklingzeit: nur "befreien": Startwert in Sekunden (lernt das Addon selbst)
+     debuffs    : nur "befreien": Debuff-Namen, die als Fessel zählen
+                  (zusätzlicher Erkennungsweg, solange Auren lesbar sind)
+
+  3) LEISTE FÜR ALLE KLASSEN (module.leiste.alle)
+     Einträge wie oben, die jede Klasse bekommt – z. B. Volksfähigkeiten.
+     Angezeigt wird nur, was der Charakter im Zauberbuch hat.
 
   Zauber, die ein Charakter (noch) nicht kennt, werden einfach nicht
   angezeigt. /ltm leiste zeigt, was gefunden wurde – so fallen auch
@@ -95,6 +106,18 @@ Leuchtturm_Config = {
       bildschirmText = true,   -- große Raid-Warnung in der Bildschirmmitte
       alphaAktiv     = 0.35,   -- Deckkraft, solange ein Buff sicher läuft (0 = unsichtbar)
       alphaRuhe      = 0.6,    -- Deckkraft, wenn er fehlt, aber gerade nicht gewarnt wird
+
+      -- für alle Klassen (Volksfähigkeiten); nur sichtbar, wenn bekannt
+      alle = {
+        -- Gnom: leuchtet türkis, wenn du festgewurzelt oder verlangsamt bist
+        -- und die Fähigkeit bereit ist. Klick wirkt sie. /ltm fessel = Protokoll.
+        { art = "befreien", titel = "Entfesselungskünstler",
+          zauber = { "Entfesselungskünstler", "Escape Artist" }, voelker = { "Gnome" },
+          abklingzeit = 105,
+          debuffs = { "Frostnova", "Wucherwurzeln", "Netz", "Kniesehne", "Zurechtstutzen",
+                      "Frostblitz", "Kältekegel", "Frostschock", "Erdbindung", "Benommen",
+                      "Erschütternder Schuss", "Verkrüppelndes Gift", "Gedankenschinden" } },
+      },
 
       klassen = {
 

@@ -19,6 +19,12 @@
    proc     – kurzzeitiger Proc (Hexenmeister: Schattentrance). Blass, solange
               nichts los ist; bei Proc leuchtet der Button violett, dazu Ton
               und Bildschirmtext. Linksklick wirkt den Zauber aufs Ziel.
+   befreien – Volksfähigkeit gegen Wurzeln/Verlangsamung (Gnom: Entfesselungs-
+              künstler). Blass, solange du frei bist (mit Abklingzeit);
+              bist du gefesselt oder verlangsamt und ist die Fähigkeit bereit,
+              leuchtet der Button türkis, dazu Ton und Bildschirmtext.
+              Erkennung über vier Wege (siehe PruefeFessel), /ltm fessel
+              schreibt jede Erkennung in den Chat.
 
   Im Kampf sperrt Forever das Auslesen von Buffs (ggf. auch
   Waffenverzauberungen). Dann rechnet Leuchtturm ab deinem eigenen Cast
@@ -39,8 +45,28 @@ local MELDUNGEN = {
   zaehler  = { bald = "%s wird knapp!",      fehlt = "%s: keine mehr!" },
   munition = { bald = "%s wird knapp!",      fehlt = "%s: keine mehr!" },
   proc     = { bald = "%s!",                 fehlt = "%s!" },
+  befreien = { bald = "%s!",                 fehlt = "%s!" },
 }
-local PROC_FARBE = { 0.75, 0.35, 1 }   -- violett
+local PROC_FARBE   = { 0.75, 0.35, 1 }   -- violett
+local FESSEL_FARBE = { 0.2, 0.9, 1 }     -- türkis
+local GRUNDTEMPO   = 7                   -- normale Laufgeschwindigkeit (Meter/s)
+local TASTE_WARTEN = 0.4                 -- so lange Bewegungstaste ohne Bewegung = festgewurzelt
+local GCD          = 1.5                 -- kürzere Abklingzeiten sind nur die globale
+
+-- Kontrollverlust-Arten des Spiels → Anzeige; nur diese löst Entfesselungskünstler
+local FESSEL_ARTEN = { ROOT = "Wurzeln", SNARE = "Verlangsamung" }
+local KONTROLLE_DE = { STUN = "Betäubung", STUN_MECHANIC = "Betäubung", FEAR = "Furcht",
+  FEAR_MECHANIC = "Furcht", CHARM = "Bezauberung", CONFUSE = "Verwirrung", POSSESS = "Besessenheit",
+  SILENCE = "Stille", PACIFY = "Befriedung", PACIFYSILENCE = "Befriedung", DISARM = "Entwaffnung",
+  SCHOOL_INTERRUPT = "Unterbrechung", ROOT = "Wurzeln", SNARE = "Verlangsamung" }
+
+-- Bewegungstasten (Weg 4): Name der Spielfunktion → Taste
+local BEWEGUNG = {
+  MoveForwardStart = { "vor", true },   MoveForwardStop = { "vor", false },
+  MoveBackwardStart = { "rueck", true }, MoveBackwardStop = { "rueck", false },
+  StrafeLeftStart = { "links", true },  StrafeLeftStop = { "links", false },
+  StrafeRightStart = { "rechts", true }, StrafeRightStop = { "rechts", false },
+}
 
 local function AlsListe(x)
   if type(x) == "table" then return x end
@@ -129,9 +155,12 @@ ns:RegistriereModul({
   },
 
   init = function(ctx, einst, db)
-    -- Charakter-eigene Liste (module.leiste.liste) hat Vorrang vor der Klassenliste
-    local quelle = einst.liste or (einst.klassen and einst.klassen[ctx.klasse])
-    if not quelle or #quelle == 0 then return end
+    -- Charakter-eigene Liste (module.leiste.liste) hat Vorrang vor der Klassenliste;
+    -- dazu kommen die Einträge für alle Klassen (module.leiste.alle, z. B. Volksfähigkeiten)
+    local quelle = {}
+    for _, e in ipairs(einst.liste or (einst.klassen and einst.klassen[ctx.klasse]) or {}) do quelle[#quelle + 1] = e end
+    for _, e in ipairs(einst.alle or {}) do quelle[#quelle + 1] = e end
+    if #quelle == 0 then return end
 
     db.dauer = db.dauer or {}
     db.letzter = db.letzter or {}   -- pet: zuletzt beschworener Begleiter je Eintrag
@@ -157,6 +186,7 @@ ns:RegistriereModul({
           rechts     = AlsListe(e.rechts),
           zaehlt     = zaehlt,
           startDauer = e.dauer or (art == "waffe" and 300 or art == "proc" and 10 or 1800),
+          voelker    = e.voelker and Menge(AlsListe(e.voelker)) or nil,
           warnenAb   = e.warnenAb or einst.warnenAbSekunden,
           wann       = e.wann or einst.wann,
           abStufe    = e.abStufe or 0,
@@ -183,6 +213,14 @@ ns:RegistriereModul({
           testBis    = nil,
           anzahl     = 0,     -- Procs seit Login
           quelle     = nil,   -- woran der letzte Proc erkannt wurde
+          -- nur "befreien":
+          debuffs    = Menge(AlsListe(e.debuffs)),
+          abklingzeit = e.abklingzeit or 105,
+          fesselArt  = nil,   -- "Wurzeln" | "Verlangsamung" | nil = frei
+          wege       = {},    -- Stand je Erkennungsweg für /ltm leiste
+          treffer    = {},    -- Erkennungen je Weg seit Login
+          cdBis      = nil,   -- Abklingzeit läuft bis (GetTime())
+          gewirkt    = nil,   -- eigener Cast (für die Schätzung, wenn das Spiel sperrt)
         }
       end
     end
@@ -465,6 +503,10 @@ ns:RegistriereModul({
         e.bekanntRechts = ErsterBekannter(e.rechts)
 
         local sichtbar = stufe >= e.abStufe
+        if e.voelker and UnitRace then
+          local _, volk = Sicher(UnitRace, "player")
+          if type(volk) == "string" and not e.voelker[volk] then sichtbar = false end
+        end
         if e.art == "zaehler" then
           sichtbar = sichtbar and e.item ~= nil
           iconID = e.item and GegenstandsIcon(e.item)
@@ -529,6 +571,7 @@ ns:RegistriereModul({
         local r, gr, b = 1, 0.15, 0.1
         if neu == "bald" then r, gr, b = 1, 0.82, 0 end
         if neu == "proc" then r, gr, b = PROC_FARBE[1], PROC_FARBE[2], PROC_FARBE[3] end
+        if neu == "fessel" then r, gr, b = FESSEL_FARBE[1], FESSEL_FARBE[2], FESSEL_FARBE[3] end
         e.btn:SetAlpha(1)
         e.icon:SetDesaturated(false)
         e.rahmen:SetVertexColor(r, gr, b); e.rahmen:Show()
@@ -543,6 +586,12 @@ ns:RegistriereModul({
         if neu == "proc" then
           local icon = e.icon:GetTexture()
           local text = e.procText or (e.titel .. "! " .. (e.bekannt or "") .. " ist sofort")
+          if icon then text = ("|T%s:0|t %s |T%s:0|t"):format(icon, text, icon) end
+          Warnen(text, e.procTon or (SOUNDKIT.ALARM_CLOCK_WARNING_3 or SOUNDKIT.RAID_WARNING))
+        end
+        if neu == "fessel" then
+          local icon = e.icon:GetTexture()
+          local text = e.procText or ("%s: %s – klicken!"):format(e.fesselArt or "Gefesselt", e.titel)
           if icon then text = ("|T%s:0|t %s |T%s:0|t"):format(icon, text, icon) end
           Warnen(text, e.procTon or (SOUNDKIT.ALARM_CLOCK_WARNING_3 or SOUNDKIT.RAID_WARNING))
         end
@@ -603,9 +652,189 @@ ns:RegistriereModul({
       return e.zaehlt[name] or e.auraNamen[name] or false
     end
 
-    -- Liefert Zustand ("aktiv" | "bald" | "fehlt" | "proc") und Text
+    -- -----------------------------------------------------------------
+    -- Befreien (Entfesselungskünstler): gefesselt? bereit?
+    -- -----------------------------------------------------------------
+    local tasten, tasteSeit = {}, nil   -- gedrückte Bewegungstasten (Weg 4)
+    local function TasteGedrueckt()
+      local vorRueck = (tasten.vor and 1 or 0) + (tasten.rueck and 1 or 0)
+      local seite    = (tasten.links and 1 or 0) + (tasten.rechts and 1 or 0)
+      -- gegenläufige Tasten heben sich auf: dann steht man auch ungefesselt still
+      return vorRueck == 1 or seite == 1
+    end
+    local tastenAktiv = false
+    if hooksecurefunc then
+      for name, was in pairs(BEWEGUNG) do
+        if type(_G[name]) == "function" then
+          local ok = pcall(hooksecurefunc, name, function()
+            tasten[was[1]] = was[2]
+            if TasteGedrueckt() then tasteSeit = tasteSeit or GetTime() else tasteSeit = nil end
+          end)
+          tastenAktiv = tastenAktiv or ok
+        end
+      end
+    end
+
+    -- Weg 1: Kontrollverlust des Spiels. Liefert Liste der Arten, false = keine,
+    -- nil = API fehlt/gesperrt; zweiter Wert: Anzahl, falls nur die lesbar ist
+    local function LeseKontrollverlust()
+      local L = C_LossOfControl
+      if not L then return nil, nil, "fehlt" end
+      local anzahl, hole
+      if L.GetActiveLossOfControlDataCount and L.GetActiveLossOfControlData then
+        anzahl = Sicher(L.GetActiveLossOfControlDataCount)
+        hole = function(i)
+          local ok, d = pcall(L.GetActiveLossOfControlData, i)
+          if ok and type(d) == "table" then return d.locType end
+        end
+      elseif L.GetNumEvents and L.GetEventInfo then
+        anzahl = Sicher(L.GetNumEvents)
+        hole = function(i) return Sicher(L.GetEventInfo, i) end
+      else
+        return nil, nil, "fehlt"
+      end
+      if type(anzahl) ~= "number" then return nil, nil, "gesperrt" end
+      if anzahl == 0 then return false, 0, "lesbar" end
+      local arten = {}
+      for i = 1, anzahl do
+        local art = hole(i)
+        if type(art) ~= "string" or ns.IstGeheim(art) then return nil, anzahl, "Art gesperrt" end
+        arten[#arten + 1] = art
+      end
+      return arten, anzahl, "lesbar"
+    end
+
+    -- Weg 3: schädliche Auren nach Namen (nur ohne Sperre)
+    local function LeseDebuffs()
+      if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then return nil end
+      if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return nil end
+      local ok, t = pcall(function()
+        local namen = {}
+        for i = 1, 40 do
+          local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HARMFUL")
+          if not aura then break end
+          if ns.IstGeheim(aura.name) then return nil end
+          namen[#namen + 1] = aura.name
+        end
+        return namen
+      end)
+      if ok then return t end
+    end
+
+    local function Tempo()
+      if not GetUnitSpeed then return nil end
+      local aktuell, lauf = Sicher(GetUnitSpeed, "player")
+      if type(lauf) ~= "number" then return nil end
+      return aktuell, lauf
+    end
+
+    -- Abklingzeit: aus dem Spiel, sonst ab eigenem Cast geschätzt
+    local function LeseAbklingzeit(e, jetzt)
+      local start, dauer
+      if C_Spell and C_Spell.GetSpellCooldown then
+        local ok, cd = pcall(C_Spell.GetSpellCooldown, e.bekannt)
+        if ok and type(cd) == "table" and not ns.IstGeheim(cd.startTime) and not ns.IstGeheim(cd.duration) then
+          start, dauer = cd.startTime, cd.duration
+        end
+      elseif GetSpellCooldown then
+        start, dauer = Sicher(GetSpellCooldown, e.bekannt)
+      end
+      if type(start) == "number" and type(dauer) == "number" then
+        e.cdQuelle = "Spiel"
+        if dauer > GCD then
+          e.cdBis = start + dauer
+          db.dauer["cd:" .. e.titel] = dauer
+        else
+          e.cdBis = nil
+        end
+      else
+        e.cdQuelle = "geschätzt"
+        if e.gewirkt then
+          local cd = db.dauer["cd:" .. e.titel] or e.abklingzeit
+          e.cdBis = e.gewirkt + cd
+        end
+      end
+      if e.cdBis and e.cdBis <= jetzt then e.cdBis = nil end
+      local neuDauer = e.cdBis and (db.dauer["cd:" .. e.titel] or e.abklingzeit) or nil
+      if e.cdBis ~= e.ablauf then
+        e.ablauf, e.dauer = e.cdBis, neuDauer
+        SetzeSweep(e)
+      end
+    end
+
+    -- Gefesselt oder verlangsamt? Vier Wege, jeder reicht:
+    --  1. Kontrollverlust des Spiels (Art ROOT/SNARE)
+    --  2. Laufgeschwindigkeit unter normal (Verlangsamung)
+    --  3. Debuff mit bekanntem Namen (Liste in der Config, nur ohne Sperre)
+    --  4. Bewegungstaste gedrückt, aber Geschwindigkeit 0 (Wurzeln) –
+    --     nicht, wenn das Spiel gleichzeitig Betäubung/Furcht o. Ä. meldet
+    local function PruefeFessel(e, jetzt)
+      local art, quelle, info
+      if e.testBis then
+        if jetzt < e.testBis then art, quelle = "Gefesselt (Test)", "Test" else e.testBis = nil end
+      end
+
+      local arten, anzahl, locStand = LeseKontrollverlust()
+      e.wege.kontrolle = locStand
+      local andereKontrolle = false
+      if arten then
+        for _, a in ipairs(arten) do
+          if FESSEL_ARTEN[a] then
+            if not art then art, quelle, info = FESSEL_ARTEN[a], "Kontrollverlust", a end
+          else
+            andereKontrolle = true
+          end
+        end
+        e.letzteKontrolle = arten[1]
+      elseif anzahl and anzahl > 0 then
+        e.wege.kontrolle = "aktiv, Art gesperrt"
+      end
+
+      local aktuell, lauf = Tempo()
+      e.wege.tempo = lauf
+      if lauf and not art then
+        local normal = (BASE_MOVEMENT_SPEED or GRUNDTEMPO)
+        if lauf > 0 and lauf < normal * 0.95 then
+          art, quelle, info = "Verlangsamung", "Tempo", ("%.1f statt %.1f"):format(lauf, normal)
+        end
+      end
+
+      local debuffs = LeseDebuffs()
+      e.wege.debuffs = debuffs ~= nil
+      if debuffs and not art then
+        for _, n in ipairs(debuffs) do
+          if e.debuffs[n] then art, quelle, info = "Gefesselt", "Debuff", n break end
+        end
+      end
+
+      e.wege.tasten = tastenAktiv
+      if not art and tastenAktiv and tasteSeit and jetzt - tasteSeit >= TASTE_WARTEN
+          and aktuell == 0 and not andereKontrolle then
+        art, quelle, info = "Wurzeln", "Tastendruck", "Taste gedrückt, keine Bewegung"
+      end
+
+      if art ~= e.fesselArt then
+        if art then
+          e.treffer[quelle] = (e.treffer[quelle] or 0) + 1
+          e.quelle = quelle
+          if db.fesselProtokoll then
+            ns.Ausgabe(("%s erkannt über %s%s"):format(art, quelle, info and (" (" .. info .. ")") or ""))
+          end
+        elseif db.fesselProtokoll then
+          ns.Ausgabe("wieder frei")
+        end
+        e.fesselArt = art
+      end
+      LeseAbklingzeit(e, jetzt)
+    end
+
+    -- Liefert Zustand ("aktiv" | "bald" | "fehlt" | "proc" | "fessel") und Text
     local function Bewerte(e, jetzt)
-      if e.art == "proc" then
+      if e.art == "befreien" then
+        local cdText = e.cdBis and Zeitformat(e.cdBis - jetzt) or nil
+        if e.fesselArt and not e.cdBis then return "fessel", "!" end
+        return "aktiv", cdText
+      elseif e.art == "proc" then
         if not e.procAktiv then return "aktiv", nil end
         local rest = e.ablauf and (e.ablauf - jetzt) or 0
         return "proc", rest > 0 and Zeitformat(rest) or "!"
@@ -650,8 +879,9 @@ ns:RegistriereModul({
       for _, e in ipairs(eintraege) do
         if e.sichtbar then
           if e.art == "proc" then PruefeProc(e, jetzt) end
+          if e.art == "befreien" then PruefeFessel(e, jetzt) end
           local zustand, text = Bewerte(e, jetzt)
-          local scharf = wirkbar and (imKampf or e.wann == "immer" or testBis ~= nil or e.art == "proc")
+          local scharf = wirkbar and (imKampf or e.wann == "immer" or testBis ~= nil or e.art == "proc" or e.art == "befreien")
           if zustand ~= "aktiv" and not scharf then
             -- Zähler zeigen ihre Zahl auch in Ruhe; Buffs nicht
             SetzeZustand(e, "ruhe", (e.art == "zaehler" or e.art == "munition") and text or nil)
@@ -680,7 +910,19 @@ ns:RegistriereModul({
                             "SPELL_ACTIVATION_OVERLAY_SHOW", "SPELL_ACTIVATION_OVERLAY_HIDE" }) do
       pcall(ev.RegisterEvent, ev, name)
     end
+    -- Kontrollverlust: nur fürs Protokoll (/ltm fessel), gelesen wird im Takt
+    for _, name in ipairs({ "LOSS_OF_CONTROL_ADDED", "PLAYER_CONTROL_LOST" }) do
+      pcall(ev.RegisterEvent, ev, name)
+    end
     ev:SetScript("OnEvent", function(_, ereignis, a1, _, zauberID)
+      if ereignis == "LOSS_OF_CONTROL_ADDED" or ereignis == "PLAYER_CONTROL_LOST" then
+        if db.fesselProtokoll then
+          local arten, anzahl, stand = LeseKontrollverlust()
+          local was = arten and table.concat(arten, ", ") or (anzahl and (anzahl .. " Einträge")) or "?"
+          ns.Ausgabe(("Spiel meldet %s (Daten %s: %s)"):format(ereignis, stand or "?", was))
+        end
+        return
+      end
       if ereignis == "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW" or ereignis == "SPELL_ACTIVATION_OVERLAY_SHOW" then
         for _, e in ipairs(eintraege) do
           if e.art == "proc" and ProcPasst(e, a1) then
@@ -699,6 +941,8 @@ ns:RegistriereModul({
         for _, e in ipairs(eintraege) do
           -- Proc verbraucht: Leuchten zurücknehmen (Aura/Zauberzeit melden sich selbst)
           if e.art == "proc" and e.zaehlt[name] then e.overlayBis, e.testBis = nil, nil end
+          -- Befreit: Abklingzeit startet (Schätzung, falls das Spiel sie sperrt)
+          if e.art == "befreien" and e.zaehlt[name] then e.gewirkt, e.testBis = GetTime(), nil end
           -- Begleiter beschworen: diesen künftig auf Linksklick (Anordnen spätestens nach dem Kampf)
           if e.art == "pet" and e.zaehlt[name] and db.letzter[e.titel] ~= name then
             db.letzter[e.titel] = name
@@ -767,6 +1011,25 @@ ns:RegistriereModul({
             wege[#wege + 1] = "Zauberzeit " .. (e.zeitZuletzt and ("%.1f s"):format(e.zeitZuletzt / 1000) or "unbekannt")
           end
           status = status .. " – " .. table.concat(wege, ", ")
+        elseif e.art == "befreien" then
+          status = e.fesselArt and ("|cff33e6ff%s|r (erkannt über %s)"):format(e.fesselArt, e.quelle or "?") or "frei"
+          if e.cdBis then
+            status = status .. (", Abklingzeit noch %s (%s)"):format(Zeitformat(e.cdBis - jetzt), e.cdQuelle or "?")
+          else
+            status = status .. (", bereit (Abklingzeit %s)"):format(e.cdQuelle or "?")
+          end
+          local w = e.wege
+          local wege = {
+            "Kontrollverlust " .. (w.kontrolle or "?"),
+            "Tempo " .. (w.tempo and ("%.1f"):format(w.tempo) or "gesperrt"),
+            "Debuffs " .. (w.debuffs and "lesbar" or "gesperrt"),
+            "Tastendruck " .. (w.tasten and "aktiv" or "nicht verfügbar"),
+          }
+          local treffer = {}
+          for q, n in pairs(e.treffer) do treffer[#treffer + 1] = q .. " " .. n end
+          table.sort(treffer)
+          status = status .. " – " .. table.concat(wege, ", ")
+            .. " – Erkennungen seit Login: " .. (#treffer > 0 and table.concat(treffer, ", ") or "keine")
         elseif e.art == "pet" then
           status = ({ da = "da", weg = "|cffff5555fehlt|r", ungluecklich = "|cffffcc00unglücklich|r" })[e.petStatus or ""] or "?"
         elseif e.ablauf == DAUERHAFT then
@@ -784,11 +1047,17 @@ ns:RegistriereModul({
       stummBis = 0
       for _, e in ipairs(eintraege) do
         if e.art == "proc" then e.testBis = GetTime() + e.startDauer end
+        if e.art == "befreien" then e.testBis = GetTime() + 8; e.gewirkt, e.cdBis = nil, nil end
         if e.art == "buff" or e.art == "waffe" then
           e.ablauf, e.dauer = GetTime() + 5, 5
           SetzeSweep(e)
         end
       end
+    end)
+    ns:RegistriereBefehl("fessel", "Protokoll an/aus: jede Erkennung von Wurzeln/Verlangsamung im Chat", function()
+      db.fesselProtokoll = not db.fesselProtokoll or nil
+      ns.Ausgabe(db.fesselProtokoll and "Fessel-Protokoll an: jede Erkennung erscheint hier im Chat. Aus mit /ltm fessel."
+                 or "Fessel-Protokoll aus.")
     end)
     ns:RegistriereBefehl("reset", "Position und Größe der Leiste zurücksetzen", function()
       if InCombatLockdown() then ns.Ausgabe("Nicht im Kampf.") return end
