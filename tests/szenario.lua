@@ -310,11 +310,13 @@ if rolle == "hexer" then
   local auren, gesperrt = {}, false
   C_Spell.GetSpellInfo = function(n)
     if n == "Schattenblitz" or n == 686 then return { name = "Schattenblitz", iconID = 136197, spellID = 686, castTime = zeit } end
+    if n == "Leerwandler beschwören" or n == "Wichtel beschwören" then return { name = n, iconID = 1, spellID = n == "Wichtel beschwören" and 688 or 697, castTime = 10000 } end
   end
   C_Spell.GetSpellName = function(id)
     if id == 686 or id == 705 then return "Schattenblitz" end
     if id == 17941 then return "Schattentrance" end
     if id == 1234 then return "Irgendwas" end
+    if id == 688 then return "Wichtel beschwören" end
   end
   C_UnitAuras.GetAuraDataByIndex = function(_, i) return auren[i] end
   C_Secrets = { ShouldAurasBeSecret = function() return gesperrt end }
@@ -331,6 +333,12 @@ if rolle == "hexer" then
   for _, f in ipairs(M.alleFrames) do local a = rawget(f, "attr"); if a and a.spell1 == "Schattenblitz" then knopf = f end end
   Pruefe(knopf ~= nil, "Hexer: Schattentrance-Knopf mit Schattenblitz auf Linksklick")
   Pruefe(knopf and knopf.attr.unit == "target", "Schattenblitz geht aufs Ziel, nicht auf dich")
+  local daemon
+  for _, f in ipairs(M.alleFrames) do local a = rawget(f, "attr"); if a and a.spell1 and a.spell1:find("beschwören") then daemon = a end end
+  Pruefe(daemon and daemon.spell1 == "Leerwandler beschwören", "Dämon: ohne Vorgeschichte der erste aus der Config")
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "y", 688)
+  Pruefe(daemon.spell1 == "Wichtel beschwören" and LeuchtturmCharDB.leiste.letzter["Dämon"] == "Wichtel beschwören",
+    "Dämon: zuletzt beschworener Wichtel kommt auf Linksklick und wird gemerkt")
   Tick(4)
   Pruefe(#texte == 0 or not Enthaelt(table.concat(texte, " "), "Schattentrance"), "ohne Proc keine Meldung")
 

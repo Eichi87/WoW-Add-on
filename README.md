@@ -5,7 +5,7 @@ erinnert an fehlende oder auslaufende Buffs und Ressourcen; ein Klick wirkt den 
 Keine Automatisierung. Dazu ein charakterübergreifendes Hinweissystem: wer braucht dieses
 Rezept, dieses Material, diesen Gegenstand – über alle Spieler, abgeglichen per Syncthing.
 
-Aktueller Stand: **v0.6.0** (Hexenmeister: Schattentrance-Proc leuchtet in der Leiste, mit Ton und Bildschirmtext; noch nicht im Spiel getestet).
+Aktueller Stand: **v0.6.1** (Hexenmeister: Schattentrance-Proc leuchtet in der Leiste; Dämon-Button beschwört den zuletzt benutzten Dämon; noch nicht im Spiel getestet).
 
 ## Inhalt
 - [`Leuchtturm/`](Leuchtturm/) – der Addon-Ordner, so wie er nach `Interface\AddOns\` kopiert wird

@@ -152,7 +152,8 @@ Leuchtturm_Config = {
         WARLOCK = {
           { titel = "Rüstung", zauber = { "Dämonenrüstung", "Dämonenhaut" },
             dauer = 1800, warnenAb = 60, wann = "immer" },
-          -- Reihenfolge = Wunschdämon zuerst (gewirkt wird der erste bekannte)
+          -- Linksklick beschwört den Dämon, den du zuletzt selbst beschworen hast;
+          -- solange es den noch nicht gibt, den ersten bekannten dieser Liste
           { art = "pet", titel = "Dämon",
             zauber = { "Leerwandler beschwören", "Wichtel beschwören", "Sukkubus beschwören", "Teufelsjäger beschwören" } },
           { art = "zaehler", titel = "Seelensplitter", item = 6265, minimum = 3, abStufe = 10 },

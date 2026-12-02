@@ -134,6 +134,7 @@ ns:RegistriereModul({
     if not quelle or #quelle == 0 then return end
 
     db.dauer = db.dauer or {}
+    db.letzter = db.letzter or {}   -- pet: zuletzt beschworener Begleiter je Eintrag
 
     -- -----------------------------------------------------------------
     -- Einträge aufbereiten
@@ -454,7 +455,13 @@ ns:RegistriereModul({
       local x = 0
       for _, e in ipairs(eintraege) do
         local iconID
-        e.bekannt, iconID = ErsterBekannter(e.zauber)
+        -- Begleiter: der zuletzt selbst beschworene kommt zuerst, sonst Config-Reihenfolge
+        local letzter = e.art == "pet" and db.letzter[e.titel]
+        if letzter and Enthaelt(e.zauber, letzter) and ns.ZauberInfo(letzter) then
+          e.bekannt, iconID = ns.ZauberInfo(letzter)
+        else
+          e.bekannt, iconID = ErsterBekannter(e.zauber)
+        end
         e.bekanntRechts = ErsterBekannter(e.rechts)
 
         local sichtbar = stufe >= e.abStufe
@@ -692,6 +699,11 @@ ns:RegistriereModul({
         for _, e in ipairs(eintraege) do
           -- Proc verbraucht: Leuchten zurücknehmen (Aura/Zauberzeit melden sich selbst)
           if e.art == "proc" and e.zaehlt[name] then e.overlayBis, e.testBis = nil, nil end
+          -- Begleiter beschworen: diesen künftig auf Linksklick (Anordnen spätestens nach dem Kampf)
+          if e.art == "pet" and e.zaehlt[name] and db.letzter[e.titel] ~= name then
+            db.letzter[e.titel] = name
+            Anordnen()
+          end
         end
         for _, e in ipairs(eintraege) do
           if (e.art == "buff" or e.art == "waffe") and e.zaehlt[name] then

@@ -1,4 +1,4 @@
-# Leuchtturm – Übergabe (Stand 02.12.2026, v0.6.0)
+# Leuchtturm – Übergabe (Stand 02.12.2026, v0.6.1)
 
 Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn möglich).
 - Klassen-Leiste (v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber, keine Automatisierung.
@@ -30,6 +30,7 @@ Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn mög
 - Krieger-Schlachtruf warnt nur im Kampf, alle anderen Einträge auch außerhalb.
 - Klick wirkt auf den Spieler selbst (unit = player), nur Proc-Buttons (Schattenblitz) wirken aufs Ziel (unit = target).
 - Nach Ladebildschirm 3 s Ruhe, Warnton höchstens 1×/s.
+- v0.6.1: Daniel (02.12.) wunderte sich, dass der Dämon-Button den Leerwandler beschwört (erster bekannter aus der Config, nur bei Klick). Jetzt merkt sich die Leiste je Charakter den zuletzt selbst beschworenen Begleiter (`LeuchtturmCharDB.leiste.letzter[Titel]`, aus `UNIT_SPELLCAST_SUCCEEDED`) und legt ihn auf Linksklick; Umbelegung erst außerhalb des Kampfes. Config-Reihenfolge nur noch Startwert.
 - v0.6.0: Daniel (02.12.) will als Hexer (Gomez) deutlich sehen, wenn Schattentrance procct. Neue Leisten-Art `proc`: Button blass, bei Proc violett pulsierend mit Restzeit, Weckerton (`SOUNDKIT.ALARM_CLOCK_WARNING_3`, sonst Raid-Warnung) und Bildschirmtext mit Icon; Klick = Schattenblitz aufs Ziel. Erkennung über drei Wege, jeder reicht: Aura „Schattentrance“/ID 17941 (nur ohne Kampfsperre), `SPELL_ACTIVATION_OVERLAY_GLOW_SHOW/HIDE` bzw. `SPELL_ACTIVATION_OVERLAY_SHOW/HIDE` (geschützt angemeldet, Zeitlimit Dauer + 1 s, Schattenblitz-Cast nimmt es zurück) und Zauberzeit von Schattenblitz = 0 (`C_Spell.GetSpellInfo().castTime`). Meldet die Zauberzeit länger als 1 s „sofort“, obwohl die Aura lesbar fehlt, wird dieser Weg für die Sitzung abgeschaltet. Welche Wege in Forever wirklich ankommen, ist ungeprüft; `/ltm leiste` zeigt es. Kein Blizzard-Overlay-Glow am sicheren Button (Taint-Risiko im Kampf), eigener Rahmen.
 - v0.5.1: Daniel (29.11.): „95 % des Rüstungswertes oder der Mindeststufe, nach oben offen“ – gilt jetzt für beide Vergleiche (vorher Mindeststufe ≥ 100 %).
 - v0.5.3: Daniel (30.11.) wollte im Rezept-Tooltip die Materialien sehen: Block „Materialien je Herstellung (Bestand/benötigt)“, je Zutat Bestand aller Charaktere (inkl. aktueller und Lager, Taschen + Bank) und bis zu 3 Besitzer. Zutaten aus gespeicherten Rezepten, sonst aus der Tooltip-Zeile „Benötigt: …“ (im echten Client ungeprüft). Config `tooltip.materialien`.
@@ -61,7 +62,8 @@ Paladin Tank, Druide Tank, Priester Heilig; Krieger, Jäger, Magier, Hexenmeiste
 - 29.11.2026 Kinderkrankheit (Daniel): Schurkendolch zeigte „Könnte brauchen: Hexenmeister, Slot leer“, obwohl er einen Stab trägt.
 - v0.5.1 behebt das: Zweihänder belegt auch die Nebenhand, Einhand in der Nebenhand nur für Beidhänder, Schild/Nebenhand nie neben einem Zweihänder. Gebundene Gegenstände ohne Hinweis. 95-%-Regel jetzt auch für die Mindeststufe. Leerer Slot zählt nur, wenn Ausrüstung erfasst ist. Reihenfolge nach Upgrade-Größe, Vergleichstext „Rüstung x statt y“/„Stufe x statt y“, höchstens 4 Zeilen, Vergleichs-Tooltips für die ersten zwei. Eigene Vergleichs-Tooltips lösen keine Hinweise mehr aus (blendeten sich sonst gegenseitig aus).
 - v0.6.0: Schattentrance-Meldung für den Hexenmeister (siehe Entscheidungen), Test `hexer` mit 16 Prüfungen.
-- `tests/alle_tests.sh`: 129 Prüfungen, alle bestanden.
+- v0.6.1: Dämon-Button merkt den zuletzt beschworenen Dämon (+2 Prüfungen).
+- `tests/alle_tests.sh`: 131 Prüfungen, alle bestanden.
 
 ## Offene Punkte
 0. v0.6.0 ingame prüfen (Gomez): leuchtet Schattentrance im Kampf, über welchen Weg (`/ltm leiste`), Ton/Text deutlich genug, trifft der Klick das Ziel.
