@@ -1,4 +1,4 @@
-# Leuchtturm v0.6.0 – Testanleitung (Schattentrance beim Hexenmeister)
+# Leuchtturm v0.6.1 – Testanleitung (Schattentrance beim Hexenmeister)
 
 Dauer: etwa 10 Minuten mit Gomez.
 
@@ -14,6 +14,7 @@ Dauer: etwa 10 Minuten mit Gomez.
 | Schritt | Erwartung |
 |---|---|
 | Leiste ansehen | neuer Button mit Schattenblitz-Symbol, blass |
+| Wichtel (oder deinen Wunschdämon) einmal normal beschwören, dann Dämon wegschicken und auf den Dämon-Button klicken | der Button beschwört jetzt den zuletzt benutzten Dämon, nicht mehr den Leerwandler |
 | `/ltm test` eingeben | Schattenblitz-Button leuchtet 10 s violett, zählt herunter, Weckerton, Text „Schattentrance! Schattenblitz ist sofort" in der Bildschirmmitte |
 | Mob angreifen und Verderbnis wirken, kämpfen, bis Schattentrance procct (geht nicht jedes Mal) | Button leuchtet violett, Ton, Text |
 | während des Leuchtens auf den Button klicken | Schattenblitz fliegt sofort auf dein Ziel, Leuchten geht aus |

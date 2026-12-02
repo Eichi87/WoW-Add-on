@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.6.0)
+# Leuchtturm – Addon für WoW: Forever (v0.6.1)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -53,6 +53,9 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
 - Blass/grau: in Ordnung. Gelb: läuft bald aus / wird knapp / Begleiter unglücklich.
   Rot: fehlt bzw. leer. Seelensplitter und Munition zeigen immer ihre Anzahl.
 - Zauber, die der Charakter noch nicht kennt, erscheinen nicht.
+- **Begleiter** (Hexenmeister-Dämon, Jäger-Tier): Der Button wirkt nur, wenn du klickst. Beim Hexenmeister
+  beschwört Linksklick den Dämon, den du zuletzt selbst beschworen hast (je Charakter gemerkt). Bevor du
+  einen beschworen hast, nimmt er den ersten bekannten aus der Liste in `Config.lua` (Leerwandler, Wichtel, …).
 - **Hexenmeister: Schattentrance** (seit v0.6). Procct „Einbruch der Nacht", leuchtet der
   Schattenblitz-Button **violett** und pulsiert, die Restsekunden laufen herunter, dazu ein
   Weckerton und in der Bildschirmmitte „Schattentrance! Schattenblitz ist sofort". Linksklick
