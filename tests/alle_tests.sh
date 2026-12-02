@@ -17,6 +17,7 @@ syncthing() { # $1 von, $2 nach
   cp "$T/$1/Interface/AddOns/Leuchtturm_Sync/"*.lua "$T/$2/Interface/AddOns/Leuchtturm_Sync/"
 }
 echo "== Befunde aus dem ersten Ingame-Test"; lua5.1 tests/szenario.lua befunde "$T/daniel"
+echo "== Hexenmeister: Schattentrance"; lua5.1 tests/szenario.lua hexer "$T/daniel"
 echo "== Ausgeschlossener Charakter"; lua5.1 tests/szenario.lua ausgeschlossen "$T/daniel"
 echo "== Julia spielt, loggt aus"; lua5.1 tests/szenario.lua julia1 "$T/julia"
 sync julia Julia

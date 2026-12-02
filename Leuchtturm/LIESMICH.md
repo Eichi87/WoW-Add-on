@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.5.3)
+# Leuchtturm – Addon für WoW: Forever (v0.6.0)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -30,7 +30,7 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
 |------------------|-------------------------------------------------------------------|
 | `/ltm`           | erkannter Charakter, Klasse, Rolle, Spec, aktive Module, Befehle  |
 | `/ltm leiste`    | alle Einträge der Leiste und Status (zeigt auch falsche Namen)    |
-| `/ltm test`      | Warnungen der Leiste durchspielen                                 |
+| `/ltm test`      | Warnungen der Leiste durchspielen (Procs leuchten 10 s)           |
 | `/ltm verschieben` | Leiste entsperren: ziehen = verschieben, Mausrad = Größe; nochmal eingeben = fertig |
 | `/ltm groesse 80` | Größe der Leiste in Prozent (50–250)                            |
 | `/ltm reset`     | Leiste zurück in die Bildschirmmitte, Größe 100 %                 |
@@ -53,6 +53,13 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
 - Blass/grau: in Ordnung. Gelb: läuft bald aus / wird knapp / Begleiter unglücklich.
   Rot: fehlt bzw. leer. Seelensplitter und Munition zeigen immer ihre Anzahl.
 - Zauber, die der Charakter noch nicht kennt, erscheinen nicht.
+- **Hexenmeister: Schattentrance** (seit v0.6). Procct „Einbruch der Nacht", leuchtet der
+  Schattenblitz-Button **violett** und pulsiert, die Restsekunden laufen herunter, dazu ein
+  Weckerton und in der Bildschirmmitte „Schattentrance! Schattenblitz ist sofort". Linksklick
+  wirkt Schattenblitz auf dein **Ziel**. Ohne Proc ist der Button blass. Erkannt wird der Proc auf
+  drei Wegen, jeder reicht: Buff „Schattentrance" (außerhalb der Kampfsperre), das Leuchten-Signal
+  des Spiels und die Zauberzeit von Schattenblitz (fällt bei Proc auf 0). `/ltm leiste` zeigt,
+  welche Wege im Spiel funktionieren und wie oft es seit dem Login geprocct hat.
 
 ## Hinweissystem
 **Was gespeichert wird** (bei Login, Logout, jedem Ausrüstungswechsel, Stufen- und Skill-Änderung):
@@ -131,6 +138,9 @@ wie alt die Daten der anderen sind; `/ltm daten` zeigt alles, `/ltm neu` lädt f
 - Im Kampf darf ein Addon in Forever keine Buffs lesen. Dann rechnet die Leiste
   ab deinem eigenen Cast hoch. Buffs, die du im Kampf von anderen bekommst
   (oder verlierst, z. B. durch Bannen), sieht sie erst nach dem Kampf.
+- Procs im Kampf: Den Buff selbst darf das Addon im Kampf nicht lesen. Dann zählen das
+  Leuchten-Signal des Spiels und die Zauberzeit (siehe oben); ob beides in Forever ankommt,
+  zeigt `/ltm leiste`.
 - Zaubernamen müssen exakt wie im deutschen Client geschrieben sein.
   `/ltm leiste` zeigt „nicht im Zauberbuch", wenn ein Name nicht passt.
 - Rezept-Gegenstände werden über den Namen erkannt („Muster: Kupferweste" → Rezept „Kupferweste").

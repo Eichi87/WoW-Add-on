@@ -16,6 +16,9 @@
    pet      – Begleiter vorhanden / glücklich (Jäger, Hexenmeister)
    zaehler  – Anzahl eines Gegenstands in den Taschen (Seelensplitter)
    munition – angelegte Munition (Jäger)
+   proc     – kurzzeitiger Proc (Hexenmeister: Schattentrance). Blass, solange
+              nichts los ist; bei Proc leuchtet der Button violett, dazu Ton
+              und Bildschirmtext. Linksklick wirkt den Zauber aufs Ziel.
 
   Im Kampf sperrt Forever das Auslesen von Buffs (ggf. auch
   Waffenverzauberungen). Dann rechnet Leuchtturm ab deinem eigenen Cast
@@ -35,7 +38,9 @@ local MELDUNGEN = {
   pet      = { bald = "%s ist unglücklich!", fehlt = "%s fehlt!" },
   zaehler  = { bald = "%s wird knapp!",      fehlt = "%s: keine mehr!" },
   munition = { bald = "%s wird knapp!",      fehlt = "%s: keine mehr!" },
+  proc     = { bald = "%s!",                 fehlt = "%s!" },
 }
+local PROC_FARBE = { 0.75, 0.35, 1 }   -- violett
 
 local function AlsListe(x)
   if type(x) == "table" then return x end
@@ -75,6 +80,29 @@ end
 local function GegenstandsIcon(id)
   if C_Item and C_Item.GetItemIconByID then return C_Item.GetItemIconByID(id) end
   if GetItemIcon then return GetItemIcon(id) end
+end
+
+-- Zauberzeit eines bekannten Zaubers in ms (nil = unbekannt/gesperrt)
+local function Zauberzeit(name)
+  if not name then return nil end
+  if C_Spell and C_Spell.GetSpellInfo then
+    local ok, info = pcall(C_Spell.GetSpellInfo, name)
+    if ok and type(info) == "table" and type(info.castTime) == "number"
+        and not ns.IstGeheim(info.castTime) then
+      return info.castTime
+    end
+    return nil
+  end
+  if GetSpellInfo then
+    local z = select(4, Sicher(GetSpellInfo, name))
+    if type(z) == "number" then return z end
+  end
+end
+
+local function Menge(liste)
+  local t = {}
+  for _, v in ipairs(liste or {}) do t[v] = true end
+  return t
 end
 
 local function MunitionsPlatz()
@@ -127,7 +155,7 @@ ns:RegistriereModul({
           zauber     = zauber,
           rechts     = AlsListe(e.rechts),
           zaehlt     = zaehlt,
-          startDauer = e.dauer or (art == "waffe" and 300 or 1800),
+          startDauer = e.dauer or (art == "waffe" and 300 or art == "proc" and 10 or 1800),
           warnenAb   = e.warnenAb or einst.warnenAbSekunden,
           wann       = e.wann or einst.wann,
           abStufe    = e.abStufe or 0,
@@ -142,6 +170,18 @@ ns:RegistriereModul({
           zustand    = nil,
           sichtbar   = false,
           bekannt    = nil,   -- Zauber auf Linksklick
+          -- nur "proc":
+          auraNamen  = Menge(AlsListe(e.aura)),
+          auraIDs    = Menge(AlsListe(e.auraID)),
+          pruefeZeit = e.zauberzeit ~= false,
+          procText   = e.meldung,
+          procTon    = e.ton,
+          procAktiv  = false,
+          auraStand  = nil,   -- true/false = Aura gelesen, nil = gesperrt/unbekannt
+          overlayBis = nil,   -- Leuchten-Ereignis des Spiels gesehen (mit Zeitlimit)
+          testBis    = nil,
+          anzahl     = 0,     -- Procs seit Login
+          quelle     = nil,   -- woran der letzte Proc erkannt wurde
         }
       end
     end
@@ -172,11 +212,14 @@ ns:RegistriereModul({
           if not aura then break end
           if ns.IstGeheim(aura.name) then return nil end
           local q = aura.sourceUnit
-          t[aura.name] = {
+          local eintrag = {
             ende  = aura.expirationTime or 0,
             dauer = aura.duration or 0,
             mir   = (not ns.IstGeheim(q)) and q == "player",
           }
+          t[aura.name] = eintrag
+          local id = aura.spellId
+          if type(id) == "number" and not ns.IstGeheim(id) then t[id] = eintrag end
         end
         return t
       end)
@@ -185,6 +228,19 @@ ns:RegistriereModul({
 
     local function AktualisiereBuffs()
       local auren = LeseAuren()
+      for _, e in ipairs(eintraege) do
+        if e.art == "proc" then
+          if not auren then
+            e.auraStand, e.auraEnde = nil, nil   -- gesperrt: andere Wege zählen
+          else
+            local a
+            for name in pairs(e.auraNamen) do a = a or auren[name] end
+            for id in pairs(e.auraIDs) do a = a or auren[id] end
+            e.auraStand = a ~= nil
+            e.auraEnde  = a and a.ende > 0 and a.ende or nil
+          end
+        end
+      end
       if not auren then return end           -- gesperrt: Schätzungen behalten
       for _, e in ipairs(eintraege) do
         if e.art == "buff" then
@@ -323,7 +379,8 @@ ns:RegistriereModul({
     for i, e in ipairs(eintraege) do
       local btn = CreateFrame("Button", "LeuchtturmKnopf" .. i, anker, "SecureActionButtonTemplate")
       btn:SetSize(g, g)
-      btn:SetAttribute("unit", "player")
+      -- Buffs auf dich selbst, Procs (Schattenblitz) aufs Ziel
+      btn:SetAttribute("unit", e.art == "proc" and "target" or "player")
       btn:RegisterForClicks("AnyUp", "AnyDown")
       btn:RegisterForDrag("RightButton")
       btn:SetScript("OnDragStart", function()
@@ -370,6 +427,10 @@ ns:RegistriereModul({
         if e.bekannt then GameTooltip:AddLine("Linksklick: " .. e.bekannt, 1, 1, 1) end
         if e.bekanntRechts then GameTooltip:AddLine("Rechtsklick: " .. e.bekanntRechts, 1, 1, 1) end
         if e.wert then GameTooltip:AddLine(("Anzahl: %d (Minimum %d)"):format(e.wert, e.minimum), 1, 1, 1) end
+        if e.art == "proc" then
+          GameTooltip:AddLine("Leuchtet violett, sobald der Proc da ist.", 1, 1, 1)
+          GameTooltip:AddLine(("Procs seit Login: %d"):format(e.anzahl), 1, 1, 1)
+        end
         GameTooltip:AddLine("Verschieben/Größe: /ltm verschieben", 0.7, 0.7, 0.7)
         GameTooltip:Show()
       end)
@@ -439,10 +500,10 @@ ns:RegistriereModul({
     -- -----------------------------------------------------------------
     -- Anzeige
     -- -----------------------------------------------------------------
-    local function Warnen(nachricht)
+    local function Warnen(nachricht, ton)
       local jetzt = GetTime()
       if einst.ton and jetzt - letzterTon > 1 then
-        PlaySound(SOUNDKIT.RAID_WARNING, "Master")
+        PlaySound(ton or SOUNDKIT.RAID_WARNING, "Master")
         letzterTon = jetzt
       end
       if einst.bildschirmText and RaidNotice_AddMessage and RaidWarningFrame then
@@ -460,6 +521,7 @@ ns:RegistriereModul({
       else
         local r, gr, b = 1, 0.15, 0.1
         if neu == "bald" then r, gr, b = 1, 0.82, 0 end
+        if neu == "proc" then r, gr, b = PROC_FARBE[1], PROC_FARBE[2], PROC_FARBE[3] end
         e.btn:SetAlpha(1)
         e.icon:SetDesaturated(false)
         e.rahmen:SetVertexColor(r, gr, b); e.rahmen:Show()
@@ -471,13 +533,76 @@ ns:RegistriereModul({
       if neu ~= e.zustand then
         if neu == "bald"  then Warnen(e.meldung.bald:format(e.titel)) end
         if neu == "fehlt" then Warnen(e.meldung.fehlt:format(e.titel)) end
+        if neu == "proc" then
+          local icon = e.icon:GetTexture()
+          local text = e.procText or (e.titel .. "! " .. (e.bekannt or "") .. " ist sofort")
+          if icon then text = ("|T%s:0|t %s |T%s:0|t"):format(icon, text, icon) end
+          Warnen(text, e.procTon or (SOUNDKIT.ALARM_CLOCK_WARNING_3 or SOUNDKIT.RAID_WARNING))
+        end
         e.zustand = neu
       end
     end
 
-    -- Liefert Zustand ("aktiv" | "bald" | "fehlt") und Text
+    -- Proc erkennen. Drei Wege, jeder reicht:
+    --  1. Aura (nur lesbar, solange Forever sie nicht sperrt)
+    --  2. Leuchten-Ereignis des Spiels (SPELL_ACTIVATION_OVERLAY_*)
+    --  3. Zauberzeit des Zaubers ist 0 (Schattenblitz wird sofort)
+    -- Widerspricht Weg 3 länger als 1 s einer lesbaren Aura, wird er abgeschaltet.
+    local function PruefeProc(e, jetzt)
+      local quelle
+      if e.testBis and jetzt < e.testBis then quelle = "Test" else e.testBis = nil end
+      if not quelle and e.auraStand then quelle = "Aura" end
+      if not quelle and e.overlayBis then
+        if jetzt < e.overlayBis then quelle = "Leuchten" else e.overlayBis = nil end
+      end
+      if e.pruefeZeit then
+        local z = Zauberzeit(e.bekannt)
+        e.zeitZuletzt = z
+        if z == 0 then
+          if e.auraStand == false then
+            e.widerspruchSeit = e.widerspruchSeit or jetzt
+            if jetzt - e.widerspruchSeit > 1 then
+              e.pruefeZeit = false
+              e.zeitAbgeschaltet = true
+            end
+          else
+            e.widerspruchSeit = nil
+            quelle = quelle or "Zauberzeit"
+          end
+        else
+          e.widerspruchSeit = nil
+        end
+      end
+
+      if quelle and not e.procAktiv then
+        e.procAktiv, e.quelle, e.anzahl = true, quelle, e.anzahl + 1
+        e.dauer  = e.startDauer
+        e.ablauf = e.auraEnde or (jetzt + e.startDauer)
+        SetzeSweep(e)
+      elseif not quelle and e.procAktiv then
+        e.procAktiv, e.ablauf, e.dauer = false, nil, nil
+        SetzeSweep(e)
+      elseif quelle and e.auraEnde and e.auraEnde ~= e.ablauf then
+        e.ablauf = e.auraEnde
+        SetzeSweep(e)
+      end
+    end
+
+    local function ProcPasst(e, id)
+      if type(id) ~= "number" or ns.IstGeheim(id) then return false end
+      if e.auraIDs[id] then return true end
+      local name = ns.ZauberName(id)
+      if not name or ns.IstGeheim(name) then return false end
+      return e.zaehlt[name] or e.auraNamen[name] or false
+    end
+
+    -- Liefert Zustand ("aktiv" | "bald" | "fehlt" | "proc") und Text
     local function Bewerte(e, jetzt)
-      if e.art == "buff" or e.art == "waffe" then
+      if e.art == "proc" then
+        if not e.procAktiv then return "aktiv", nil end
+        local rest = e.ablauf and (e.ablauf - jetzt) or 0
+        return "proc", rest > 0 and Zeitformat(rest) or "!"
+      elseif e.art == "buff" or e.art == "waffe" then
         local rest = e.ablauf and (e.ablauf - jetzt) or nil
         if rest and rest <= 0 then e.ablauf, e.dauer, rest = nil, nil, nil end
         if not rest then return "fehlt", "!" end
@@ -517,8 +642,9 @@ ns:RegistriereModul({
       local wirkbar = KannWirken()
       for _, e in ipairs(eintraege) do
         if e.sichtbar then
+          if e.art == "proc" then PruefeProc(e, jetzt) end
           local zustand, text = Bewerte(e, jetzt)
-          local scharf = wirkbar and (imKampf or e.wann == "immer" or testBis ~= nil)
+          local scharf = wirkbar and (imKampf or e.wann == "immer" or testBis ~= nil or e.art == "proc")
           if zustand ~= "aktiv" and not scharf then
             -- Zähler zeigen ihre Zahl auch in Ruhe; Buffs nicht
             SetzeZustand(e, "ruhe", (e.art == "zaehler" or e.art == "munition") and text or nil)
@@ -542,11 +668,31 @@ ns:RegistriereModul({
     ev:RegisterEvent("SPELLS_CHANGED")
     ev:RegisterEvent("PLAYER_LEVEL_UP")
     ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
-    ev:SetScript("OnEvent", function(_, ereignis, _, _, zauberID)
-      if ereignis == "UNIT_SPELLCAST_SUCCEEDED" then
+    -- Leuchten-Ereignisse gibt es nicht in jedem Client: geschützt anmelden
+    for _, name in ipairs({ "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE",
+                            "SPELL_ACTIVATION_OVERLAY_SHOW", "SPELL_ACTIVATION_OVERLAY_HIDE" }) do
+      pcall(ev.RegisterEvent, ev, name)
+    end
+    ev:SetScript("OnEvent", function(_, ereignis, a1, _, zauberID)
+      if ereignis == "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW" or ereignis == "SPELL_ACTIVATION_OVERLAY_SHOW" then
+        for _, e in ipairs(eintraege) do
+          if e.art == "proc" and ProcPasst(e, a1) then
+            e.overlayBis = GetTime() + e.startDauer + 1
+            e.overlayGesehen = true
+          end
+        end
+      elseif ereignis == "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE" or ereignis == "SPELL_ACTIVATION_OVERLAY_HIDE" then
+        for _, e in ipairs(eintraege) do
+          if e.art == "proc" and (a1 == nil or ProcPasst(e, a1)) then e.overlayBis = nil end
+        end
+      elseif ereignis == "UNIT_SPELLCAST_SUCCEEDED" then
         if ns.IstGeheim(zauberID) then return end
         local name = ns.ZauberName(zauberID)
         if not name then return end
+        for _, e in ipairs(eintraege) do
+          -- Proc verbraucht: Leuchten zurücknehmen (Aura/Zauberzeit melden sich selbst)
+          if e.art == "proc" and e.zaehlt[name] then e.overlayBis, e.testBis = nil, nil end
+        end
         for _, e in ipairs(eintraege) do
           if (e.art == "buff" or e.art == "waffe") and e.zaehlt[name] then
             local d = DauerFuer(name, e)
@@ -596,6 +742,19 @@ ns:RegistriereModul({
           end
         elseif e.art == "zaehler" or e.art == "munition" then
           status = ("%s Stück (Minimum %d)"):format(tostring(e.wert or "?"), e.minimum)
+        elseif e.art == "proc" then
+          status = e.procAktiv and ("|cffbf59ffPROC aktiv|r (erkannt über %s)"):format(e.quelle or "?")
+                   or ("bereit, %d Procs seit Login%s"):format(e.anzahl,
+                        e.quelle and (", zuletzt erkannt über " .. e.quelle) or "")
+          local wege = {}
+          wege[#wege + 1] = "Aura " .. (e.auraStand == nil and "gesperrt" or "lesbar")
+          wege[#wege + 1] = "Leuchten-Ereignis " .. (e.overlayGesehen and "gesehen" or "noch nicht gesehen")
+          if e.zeitAbgeschaltet then
+            wege[#wege + 1] = "Zauberzeit abgeschaltet (unzuverlässig)"
+          elseif e.pruefeZeit then
+            wege[#wege + 1] = "Zauberzeit " .. (e.zeitZuletzt and ("%.1f s"):format(e.zeitZuletzt / 1000) or "unbekannt")
+          end
+          status = status .. " – " .. table.concat(wege, ", ")
         elseif e.art == "pet" then
           status = ({ da = "da", weg = "|cffff5555fehlt|r", ungluecklich = "|cffffcc00unglücklich|r" })[e.petStatus or ""] or "?"
         elseif e.ablauf == DAUERHAFT then
@@ -608,10 +767,11 @@ ns:RegistriereModul({
         ns.Ausgabe(("%s: %s"):format(e.titel, status))
       end
     end)
-    ns:RegistriereBefehl("test", "Warnungen testen (Buffs laufen in 5 s aus)", function()
+    ns:RegistriereBefehl("test", "Warnungen testen (Buffs laufen in 5 s aus, Procs leuchten 10 s)", function()
       testBis = GetTime() + 40
       stummBis = 0
       for _, e in ipairs(eintraege) do
+        if e.art == "proc" then e.testBis = GetTime() + e.startDauer end
         if e.art == "buff" or e.art == "waffe" then
           e.ablauf, e.dauer = GetTime() + 5, 5
           SetzeSweep(e)
