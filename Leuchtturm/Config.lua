@@ -26,7 +26,8 @@
   2) LEISTE JE KLASSE (weiter unten)
      art        : "buff" (Standard), "waffe" (Waffenverzauberung),
                   "pet" (Begleiter), "zaehler" (Gegenstand in Taschen),
-                  "munition" (angelegte Munition)
+                  "munition" (angelegte Munition),
+                  "proc" (kurzer Proc, z. B. Schattentrance – leuchtet violett)
      titel      : Anzeigename
      zauber     : Zaubername wie im Zauberbuch (deutscher Client!) oder
                   eine Liste – dann zählt jeder davon, gewirkt wird der
@@ -44,6 +45,11 @@
      item       : nur "zaehler": Gegenstands-ID (Seelensplitter = 6265)
      minimum    : nur "zaehler"/"munition": darunter wird gewarnt
      hand       : nur "waffe": "haupt" (Standard) oder "neben"
+     aura       : nur "proc": Name(n) des Proc-Buffs (z. B. "Schattentrance")
+     auraID     : nur "proc": Zauber-ID des Proc-Buffs (Schattentrance = 17941)
+     meldung    : nur "proc": eigener Bildschirmtext (sonst "Titel! Zauber ist sofort")
+     ton        : nur "proc": eigene Sound-ID (sonst Wecker-Ton)
+     zauberzeit : nur "proc": false = Erkennung über Zauberzeit 0 abschalten
 
   Zauber, die ein Charakter (noch) nicht kennt, werden einfach nicht
   angezeigt. /ltm leiste zeigt, was gefunden wurde – so fallen auch
@@ -150,6 +156,10 @@ Leuchtturm_Config = {
           { art = "pet", titel = "Dämon",
             zauber = { "Leerwandler beschwören", "Wichtel beschwören", "Sukkubus beschwören", "Teufelsjäger beschwören" } },
           { art = "zaehler", titel = "Seelensplitter", item = 6265, minimum = 3, abStufe = 10 },
+          -- Talent „Einbruch der Nacht“: Schattentrance macht den nächsten
+          -- Schattenblitz sofort. Klick wirkt Schattenblitz aufs Ziel.
+          { art = "proc", titel = "Schattentrance", zauber = "Schattenblitz",
+            aura = { "Schattentrance", "Shadow Trance" }, auraID = 17941, dauer = 10 },
         },
 
         SHAMAN = {

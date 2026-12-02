@@ -1,4 +1,4 @@
-# Leuchtturm – Übergabe (Stand 30.11.2026, v0.5.3)
+# Leuchtturm – Übergabe (Stand 02.12.2026, v0.6.0)
 
 Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn möglich).
 - Klassen-Leiste (v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber, keine Automatisierung.
@@ -16,7 +16,7 @@ Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn mög
 - `Index.lua` – vom Hilfsskript erzeugt (Platzhalter im Repo): Metadaten + Inhalt aller Spielerdateien
 - `Core.lua` – erkennt Charakter/Klasse/Spieler, liest Config, startet Module, Chatbefehle `/ltm`
 - `Wissen.lua` – Berufe-Tabelle, alle Charaktere aller Spieler, Gegenstandsauswertung, Upgrade-Prüfung (`ns.W`)
-- `Module/Leiste.lua` – die Leiste; Arten: buff, waffe, pet, zaehler, munition
+- `Module/Leiste.lua` – die Leiste; Arten: buff, waffe, pet, zaehler, munition, proc
 - `Module/Daten.lua` – Schritt 1, Datenbasis in `LeuchtturmDB.spieler[Spieler].charaktere["Name-Realm"]`
 - `Module/Beute.lua` – Schritt 2 und 3, Hinweise beim Looten (Rezept, Zutat, Upgrade über Handwerk)
 - `Module/Tooltip.lua` – Schritt 4, „Könnte brauchen“ + bis zu 2 Vergleichs-Tooltips
@@ -28,8 +28,9 @@ Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn mög
 - Zaubernamen (deutscher Client) statt IDs in der Config; gewirkt wird der erste bekannte Name einer Liste.
 - Rolle statt Spec als Hauptfilter (Tank/Heiler/DD, ohne Angabe = DD).
 - Krieger-Schlachtruf warnt nur im Kampf, alle anderen Einträge auch außerhalb.
-- Klick wirkt immer auf den Spieler selbst (unit = player).
+- Klick wirkt auf den Spieler selbst (unit = player), nur Proc-Buttons (Schattenblitz) wirken aufs Ziel (unit = target).
 - Nach Ladebildschirm 3 s Ruhe, Warnton höchstens 1×/s.
+- v0.6.0: Daniel (02.12.) will als Hexer (Gomez) deutlich sehen, wenn Schattentrance procct. Neue Leisten-Art `proc`: Button blass, bei Proc violett pulsierend mit Restzeit, Weckerton (`SOUNDKIT.ALARM_CLOCK_WARNING_3`, sonst Raid-Warnung) und Bildschirmtext mit Icon; Klick = Schattenblitz aufs Ziel. Erkennung über drei Wege, jeder reicht: Aura „Schattentrance“/ID 17941 (nur ohne Kampfsperre), `SPELL_ACTIVATION_OVERLAY_GLOW_SHOW/HIDE` bzw. `SPELL_ACTIVATION_OVERLAY_SHOW/HIDE` (geschützt angemeldet, Zeitlimit Dauer + 1 s, Schattenblitz-Cast nimmt es zurück) und Zauberzeit von Schattenblitz = 0 (`C_Spell.GetSpellInfo().castTime`). Meldet die Zauberzeit länger als 1 s „sofort“, obwohl die Aura lesbar fehlt, wird dieser Weg für die Sitzung abgeschaltet. Welche Wege in Forever wirklich ankommen, ist ungeprüft; `/ltm leiste` zeigt es. Kein Blizzard-Overlay-Glow am sicheren Button (Taint-Risiko im Kampf), eigener Rahmen.
 - v0.5.1: Daniel (29.11.): „95 % des Rüstungswertes oder der Mindeststufe, nach oben offen“ – gilt jetzt für beide Vergleiche (vorher Mindeststufe ≥ 100 %).
 - v0.5.3: Daniel (30.11.) wollte im Rezept-Tooltip die Materialien sehen: Block „Materialien je Herstellung (Bestand/benötigt)“, je Zutat Bestand aller Charaktere (inkl. aktueller und Lager, Taschen + Bank) und bis zu 3 Besitzer. Zutaten aus gespeicherten Rezepten, sonst aus der Tooltip-Zeile „Benötigt: …“ (im echten Client ungeprüft). Config `tooltip.materialien`.
 - v0.5.2: Daniel (29.11.) fand „Guile: 6 Taschen“ missverständlich und wählte Variante B: Kopfzeile „Vorrat bei anderen: N Stück“, darunter je Charakter „X im Inventar“/„in der Bank“, größter zuerst, höchstens 3 (Config `vorratZeilen`), Rest zusammengefasst. Lager-Charaktere zählen mit. 
@@ -59,9 +60,11 @@ Paladin Tank, Druide Tank, Priester Heilig; Krieger, Jäger, Magier, Hexenmeiste
 - v0.5.0 (Daniels Wünsche vom 28.11.): Kochen und Erste Hilfe als Nebenberufe (Rezepte immer, Material nur bei orange/gelb), Taschen- und Bankinhalte je Charakter mit „Vorrat“-Zeile in Loot-Hinweisen und Tooltips, Charaktere ausnehmen (`nurLager`, `ausschliessen`, `/ltm vergessen`, `/ltm erinnern`).
 - 29.11.2026 Kinderkrankheit (Daniel): Schurkendolch zeigte „Könnte brauchen: Hexenmeister, Slot leer“, obwohl er einen Stab trägt.
 - v0.5.1 behebt das: Zweihänder belegt auch die Nebenhand, Einhand in der Nebenhand nur für Beidhänder, Schild/Nebenhand nie neben einem Zweihänder. Gebundene Gegenstände ohne Hinweis. 95-%-Regel jetzt auch für die Mindeststufe. Leerer Slot zählt nur, wenn Ausrüstung erfasst ist. Reihenfolge nach Upgrade-Größe, Vergleichstext „Rüstung x statt y“/„Stufe x statt y“, höchstens 4 Zeilen, Vergleichs-Tooltips für die ersten zwei. Eigene Vergleichs-Tooltips lösen keine Hinweise mehr aus (blendeten sich sonst gegenseitig aus).
-- `tests/alle_tests.sh`: 102 Prüfungen, alle bestanden.
+- v0.6.0: Schattentrance-Meldung für den Hexenmeister (siehe Entscheidungen), Test `hexer` mit 16 Prüfungen.
+- `tests/alle_tests.sh`: 129 Prüfungen, alle bestanden.
 
 ## Offene Punkte
+0. v0.6.0 ingame prüfen (Gomez): leuchtet Schattentrance im Kampf, über welchen Weg (`/ltm leiste`), Ton/Text deutlich genug, trifft der Klick das Ziel.
 1. Kinderkrankheiten aus dem zweiten Ingame-Test (28.11.) beschreiben lassen und beheben; Verschieben/Skalieren ingame prüfen.
 2. v0.5.0 ingame prüfen: Bank-Erfassung (welche Bankfächer Forever hat, `/ltm daten` zeigt „Bank vor …“), Vorrat-Zeile, Kochen/Erste Hilfe, Bankcharakter mit `nurLager`.
 3. Danach Hinweise (Loot, `/ltm hinweis`, Tooltip) mit erfassten Rezepten prüfen.

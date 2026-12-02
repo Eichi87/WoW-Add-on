@@ -303,6 +303,89 @@ elseif rolle == "daniel" then
 end
 
 -- ============================================================================
+-- Hexenmeister: Schattentrance-Proc (Wunsch 02.12.2026)
+if rolle == "hexer" then
+  M.spieler = { name = "Gomez", realm = "Forever", klasse = "WARLOCK", stufe = 23, sex = 2 }
+  local zeit = 2500                           -- Zauberzeit Schattenblitz in ms
+  local auren, gesperrt = {}, false
+  C_Spell.GetSpellInfo = function(n)
+    if n == "Schattenblitz" or n == 686 then return { name = "Schattenblitz", iconID = 136197, spellID = 686, castTime = zeit } end
+  end
+  C_Spell.GetSpellName = function(id)
+    if id == 686 or id == 705 then return "Schattenblitz" end
+    if id == 17941 then return "Schattentrance" end
+    if id == 1234 then return "Irgendwas" end
+  end
+  C_UnitAuras.GetAuraDataByIndex = function(_, i) return auren[i] end
+  C_Secrets = { ShouldAurasBeSecret = function() return gesperrt end }
+  local toene, texte = {}, {}
+  PlaySound = function(id) toene[#toene + 1] = id end
+  RaidNotice_AddMessage = function(_, t) texte[#texte + 1] = t end
+  M.LadeAddon(addon)
+  Login()
+  Ausgabe()
+  local uhr
+  for _, f in ipairs(M.alleFrames) do if f.scripts.OnUpdate then uhr = f end end
+  local function Tick(sek) M.Zeitsprung(sek or 0.2); uhr.scripts.OnUpdate(uhr, sek or 0.2) end
+  local knopf
+  for _, f in ipairs(M.alleFrames) do local a = rawget(f, "attr"); if a and a.spell1 == "Schattenblitz" then knopf = f end end
+  Pruefe(knopf ~= nil, "Hexer: Schattentrance-Knopf mit Schattenblitz auf Linksklick")
+  Pruefe(knopf and knopf.attr.unit == "target", "Schattenblitz geht aufs Ziel, nicht auf dich")
+  Tick(4)
+  Pruefe(#texte == 0 or not Enthaelt(table.concat(texte, " "), "Schattentrance"), "ohne Proc keine Meldung")
+
+  -- 1) Im Kampf: Auren gesperrt, Spiel meldet Leuchten
+  gesperrt = true
+  M.kampf = true; M.Feuer("PLAYER_REGEN_DISABLED"); M.Feuer("UNIT_AURA", "player")
+  M.Feuer("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", 705)
+  Tick()
+  Pruefe(Enthaelt(table.concat(texte, " "), "Schattentrance! Schattenblitz ist sofort"), "Leuchten-Ereignis: Bildschirmtext")
+  Pruefe(#toene >= 1 and toene[#toene] == SOUNDKIT.RAID_WARNING, "Leuchten-Ereignis: Ton")
+  local t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "PROC aktiv") and Enthaelt(t, "Leuchten"), "/ltm leiste zeigt Proc und Erkennungsweg")
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 705)
+  Tick()
+  t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "bereit, 1 Procs seit Login"), "Schattenblitz gewirkt: Proc weg")
+  -- Leuchten ohne Ende-Ereignis läuft nach 11 s ab
+  M.Feuer("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", 686); Tick()
+  for _ = 1, 60 do Tick() end
+  t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "bereit, 2 Procs"), "Leuchten läuft nach Zeitlimit ab")
+  -- fremdes Leuchten zählt nicht
+  M.Feuer("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", 1234); Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "bereit, 2 Procs"), "fremdes Leuchten wird ignoriert")
+
+  -- 2) Im Kampf ohne Leuchten-Ereignis: Zauberzeit fällt auf 0
+  local vorher = #texte
+  zeit = 0; Tick()
+  Pruefe(#texte == vorher + 1, "Zauberzeit 0: Meldung")
+  Pruefe(Enthaelt(Befehl("leiste"), "erkannt über Zauberzeit"), "Zauberzeit als Erkennungsweg")
+  zeit = 2500; Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "bereit, 3 Procs"), "Zauberzeit wieder normal: Proc weg")
+
+  -- 3) Außerhalb der Sperre: Aura lesbar
+  gesperrt = false; M.kampf = false; M.Feuer("PLAYER_REGEN_ENABLED")
+  auren = { { name = "Schattentrance", spellId = 17941, expirationTime = GetTime() + 7, duration = 10, sourceUnit = "player" } }
+  M.Feuer("UNIT_AURA", "player"); Tick()
+  t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "erkannt über Aura") and Enthaelt(t, "Aura lesbar"), "Aura erkannt")
+  auren = {}; M.Feuer("UNIT_AURA", "player"); Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "bereit, 4 Procs"), "Aura weg: Proc weg")
+
+  -- 4) Zauberzeit liefert dauerhaft 0, obwohl die Aura fehlt: Weg wird abgeschaltet
+  zeit = 0
+  for _ = 1, 10 do Tick() end
+  t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "Zauberzeit abgeschaltet") and Enthaelt(t, "bereit, 4 Procs"), "unzuverlässige Zauberzeit wird abgeschaltet")
+
+  -- 5) /ltm test lässt den Proc aufleuchten
+  vorher = #texte
+  Befehl("test"); Tick(); Tick(2)
+  Pruefe(#texte > vorher and Enthaelt(Befehl("leiste"), "erkannt über Test"), "/ltm test zeigt den Proc")
+end
+
+-- ============================================================================
 -- Nachgestellte Befunde aus Daniels erstem Ingame-Test (26.11.2026)
 if rolle == "ausgeschlossen" then
   M.spieler = { name = "Altchar", realm = "Forever", klasse = "MAGE", stufe = 5, sex = 2 }

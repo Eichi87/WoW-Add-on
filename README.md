@@ -5,14 +5,14 @@ erinnert an fehlende oder auslaufende Buffs und Ressourcen; ein Klick wirkt den 
 Keine Automatisierung. Dazu ein charakterübergreifendes Hinweissystem: wer braucht dieses
 Rezept, dieses Material, diesen Gegenstand – über alle Spieler, abgeglichen per Syncthing.
 
-Aktueller Stand: **v0.5.3** (Rezept-Tooltips zeigen Materialien und wer sie hat; noch nicht im Spiel getestet).
+Aktueller Stand: **v0.6.0** (Hexenmeister: Schattentrance-Proc leuchtet in der Leiste, mit Ton und Bildschirmtext; noch nicht im Spiel getestet).
 
 ## Inhalt
 - [`Leuchtturm/`](Leuchtturm/) – der Addon-Ordner, so wie er nach `Interface\AddOns\` kopiert wird
 - [`Leuchtturm/LIESMICH.md`](Leuchtturm/LIESMICH.md) – Installation, Config, Befehle, Bedienung
 - [`Werkzeug/`](Werkzeug/) – Hilfsskript für den Datenabgleich per Syncthing (Python 3)
 - [`tests/`](tests/) – nachgebaute WoW-Umgebung und Gesamttest (`sh tests/alle_tests.sh`)
-- [`docs/Erster_Ingame_Test.md`](docs/Erster_Ingame_Test.md), [`docs/Zweiter_Ingame_Test.md`](docs/Zweiter_Ingame_Test.md), [`docs/Test_v0.5.md`](docs/Test_v0.5.md), [`docs/Test_v0.5.1.md`](docs/Test_v0.5.1.md) – Anleitungen für die Tests im Spiel
+- [`docs/Erster_Ingame_Test.md`](docs/Erster_Ingame_Test.md), [`docs/Zweiter_Ingame_Test.md`](docs/Zweiter_Ingame_Test.md), [`docs/Test_v0.5.md`](docs/Test_v0.5.md), [`docs/Test_v0.5.1.md`](docs/Test_v0.5.1.md), [`docs/Test_v0.6.md`](docs/Test_v0.6.md) – Anleitungen für die Tests im Spiel
 - [`docs/Leuchtturm_Uebergabe.md`](docs/Leuchtturm_Uebergabe.md) – Rahmenbedingungen, Aufbau, Entscheidungen, offene Punkte
 
 ## Installation (kurz)

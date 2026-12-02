@@ -50,6 +50,7 @@ function Frame:UnregisterEvent(e)
   for i, f in ipairs(M.ereignisse[e] or {}) do if f == self then table.remove(M.ereignisse[e], i) break end end
 end
 function Frame:SetScript(n, f) self.scripts[n] = f end
+function Frame:SetAttribute(k, v) local a = rawget(self, "attr") or {}; self.attr = a; a[k] = v end
 function Frame:HookScript(n, f)
   local alt = self.scripts[n]
   self.scripts[n] = function(...) if alt then alt(...) end f(...) end
