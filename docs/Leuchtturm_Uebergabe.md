@@ -1,4 +1,4 @@
-# Leuchtturm – Übergabe (Stand 02.12.2026, v0.7.0)
+# Leuchtturm – Übergabe (Stand 03.12.2026, v0.7.1)
 
 Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn möglich).
 - Klassen-Leiste (v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber, keine Automatisierung.
@@ -64,6 +64,7 @@ Paladin Tank, Druide Tank, Priester Heilig; Krieger, Jäger, Magier, Hexenmeiste
 - v0.5.1 behebt das: Zweihänder belegt auch die Nebenhand, Einhand in der Nebenhand nur für Beidhänder, Schild/Nebenhand nie neben einem Zweihänder. Gebundene Gegenstände ohne Hinweis. 95-%-Regel jetzt auch für die Mindeststufe. Leerer Slot zählt nur, wenn Ausrüstung erfasst ist. Reihenfolge nach Upgrade-Größe, Vergleichstext „Rüstung x statt y“/„Stufe x statt y“, höchstens 4 Zeilen, Vergleichs-Tooltips für die ersten zwei. Eigene Vergleichs-Tooltips lösen keine Hinweise mehr aus (blendeten sich sonst gegenseitig aus).
 - v0.6.0: Schattentrance-Meldung für den Hexenmeister (siehe Entscheidungen), Test `hexer` mit 16 Prüfungen.
 - v0.6.1: Dämon-Button merkt den zuletzt beschworenen Dämon (+2 Prüfungen).
+- v0.7.1: eigener Ton für Entfesselungskünstler (Bereitschaftscheck-Glocke, `SOUNDKIT.READY_CHECK` bzw. 8960), weil Daniel (02.12.) derselbe Weckerton wie bei Schattentrance irritierte.
 - v0.7.0: Entfesselungskünstler (Tests `gnom` mit 23 und `keingnom` mit 2 Prüfungen).
 - `tests/alle_tests.sh`: 156 Prüfungen, alle bestanden.
 

@@ -593,7 +593,8 @@ ns:RegistriereModul({
           local icon = e.icon:GetTexture()
           local text = e.procText or ("%s: %s – klicken!"):format(e.fesselArt or "Gefesselt", e.titel)
           if icon then text = ("|T%s:0|t %s |T%s:0|t"):format(icon, text, icon) end
-          Warnen(text, e.procTon or (SOUNDKIT.ALARM_CLOCK_WARNING_3 or SOUNDKIT.RAID_WARNING))
+          -- eigener Ton (Bereitschaftscheck-Glocke), damit er nicht mit Procs verwechselt wird
+          Warnen(text, e.procTon or SOUNDKIT.READY_CHECK or 8960)
         end
         e.zustand = neu
       end

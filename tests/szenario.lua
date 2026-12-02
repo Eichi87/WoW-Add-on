@@ -448,7 +448,7 @@ if rolle == "gnom" then
   local t = Ausgabe()
   Pruefe(Enthaelt(Meldungen(), "Wurzeln: Entfesselungskünstler – klicken!"), "Wurzeln (Kontrollverlust): Bildschirmtext")
   Pruefe(Enthaelt(t, "Wurzeln erkannt über Kontrollverlust (ROOT)"), "Protokoll nennt Weg Kontrollverlust")
-  Pruefe(#toene > 0, "Wurzeln: Ton")
+  Pruefe(#toene > 0 and toene[#toene] == 8960, "Wurzeln: eigener Ton (Bereitschaftscheck), nicht der Proc-Ton")
   loc = {}; Tick()
   Pruefe(Enthaelt(Befehl("leiste"), "Entfesselungskünstler: frei"), "Wurzeln vorbei: wieder frei")
 
