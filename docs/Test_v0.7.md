@@ -1,4 +1,4 @@
-# Leuchtturm v0.7.0 – Testanleitung (Entfesselungskünstler beim Gnom)
+# Leuchtturm v0.7.1 – Testanleitung (Entfesselungskünstler beim Gnom)
 
 Dauer: etwa 10 Minuten mit deinem Gnom.
 
@@ -15,8 +15,8 @@ Dauer: etwa 10 Minuten mit deinem Gnom.
 |---|---|
 | Leiste ansehen | neuer Button mit dem Entfesselungskünstler-Symbol, blass. Andere Völker haben ihn nicht. |
 | `/ltm fessel` eingeben | Chat: „Fessel-Protokoll an …“ |
-| `/ltm test` eingeben | Button leuchtet 8 s türkis, Weckerton, Text „Gefesselt (Test): Entfesselungskünstler – klicken!“ |
-| Gegner suchen, der festwurzelt oder verlangsamt (z. B. Frostnova, Wurzeln, Netz, Kniesehne, Frostblitz), und kämpfen | sobald du festsitzt oder langsamer bist: Button leuchtet türkis, Ton, Text. Im Chat steht, woran es erkannt wurde, z. B. „Wurzeln erkannt über Kontrollverlust (ROOT)“ |
+| `/ltm test` eingeben | Button leuchtet 8 s türkis, Glocke wie beim Bereitschaftscheck (nicht der Weckerton von Schattentrance), Text „Gefesselt (Test): Entfesselungskünstler – klicken!“ |
+| Gegner suchen, der festwurzelt oder verlangsamt (z. B. Frostnova, Wurzeln, Netz, Kniesehne, Frostblitz), und kämpfen | sobald du festsitzt oder langsamer bist: Button leuchtet türkis, Glocke, Text. Im Chat steht, woran es erkannt wurde, z. B. „Wurzeln erkannt über Kontrollverlust (ROOT)“ |
 | festgewurzelt eine Laufrichtungstaste (W/A/S/D) gedrückt halten | spätestens jetzt sollte er leuchten („erkannt über Tastendruck“) |
 | während des Leuchtens auf den Button klicken | du bist frei, Leuchten geht aus, der Button zeigt die Abklingzeit |
 | nach dem Kampf `/ltm leiste` eingeben | Zeile „Entfesselungskünstler: …“ mit den vier Wegen (Kontrollverlust, Tempo, Debuffs, Tastendruck) und „Erkennungen seit Login“ |

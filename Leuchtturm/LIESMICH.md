@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.7.0)
+# Leuchtturm – Addon für WoW: Forever (v0.7.1)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -65,7 +65,7 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
   des Spiels und die Zauberzeit von Schattenblitz (fällt bei Proc auf 0). `/ltm leiste` zeigt,
   welche Wege im Spiel funktionieren und wie oft es seit dem Login geprocct hat.
 - **Gnom: Entfesselungskünstler** (seit v0.7, für jede Klasse). Bist du festgewurzelt oder
-  verlangsamt und ist die Volksfähigkeit bereit, leuchtet ihr Button **türkis**, dazu Weckerton und
+  verlangsamt und ist die Volksfähigkeit bereit, leuchtet ihr Button **türkis**, dazu die Glocke des Bereitschaftschecks (anderer Ton als bei Procs) und
   „Wurzeln: Entfesselungskünstler – klicken!" (bzw. „Verlangsamung: …"). Linksklick wirkt sie.
   Sonst ist der Button blass und zeigt die restliche Abklingzeit. Andere Völker sehen den Button nicht.
   Erkannt wird auf vier Wegen, jeder reicht: Kontrollverlust-Meldung des Spiels (Art Wurzeln oder
