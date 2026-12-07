@@ -27,7 +27,7 @@
               Blass, solange du frei bist (mit Abklingzeit); bist du
               gefesselt/betäubt und ist die Fähigkeit bereit,
               leuchtet der Button türkis, dazu Ton und Bildschirmtext.
-              Erkennung über vier Wege (siehe PruefeFessel), /ltm fessel
+              Erkennung über bis zu fünf Wege (siehe PruefeFessel), /ltm fessel
               schreibt jede Erkennung in den Chat.
 
   Im Kampf sperrt Forever das Auslesen von Buffs (ggf. auch
