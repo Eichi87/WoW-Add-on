@@ -44,6 +44,12 @@
      specs      : optional, z. B. { "Schutz" } – nur bei dieser Spec
      abStufe    : optional – erst ab dieser Charakterstufe anzeigen
      rechts     : optional – Zauber auf Rechtsklick (z. B. Tier wiederbeleben)
+     merken     : optional, true = Linksklick wirkt den Zauber aus der Liste, den
+                  du zuletzt selbst gewirkt hast (z. B. Siegel, Aura)
+     verbrauchtDurch : optional – Zauber, der den Buff wegnimmt (Richturteil
+                  verbraucht das Siegel); danach gilt er sofort als fehlend
+     lautNach   : optional – Ton und Bildschirmtext erst, wenn der Buff so viele
+                  Sekunden fehlt bzw. ausläuft (der Button leuchtet trotzdem sofort)
      item       : nur "zaehler": Gegenstands-ID (Seelensplitter = 6265)
      minimum    : nur "zaehler"/"munition": darunter wird gewarnt
      hand       : nur "waffe": "haupt" (Standard) oder "neben"
@@ -128,6 +134,16 @@ Leuchtturm_Config = {
         PALADIN = {
           { titel = "Zorn der Gerechtigkeit", zauber = "Zorn der Gerechtigkeit",
             dauer = 1800, warnenAb = 60, wann = "immer", rollen = { "Tank" } },
+          -- Siegel: hält 30 s, Richturteil verbraucht es. Warnt nur im Kampf; der
+          -- Button leuchtet sofort rot, Ton und Bildschirmtext kommen aber erst,
+          -- wenn 5 s lang kein Siegel aktiv ist (Siegel → Richturteil → Siegel
+          -- gehört zur Rotation und soll nicht jedes Mal piepen).
+          -- Linksklick wirkt das Siegel, das du zuletzt selbst gewirkt hast.
+          { titel = "Siegel",
+            zauber = { "Siegel der Rechtschaffenheit", "Siegel des Befehls", "Siegel des Kreuzfahrers",
+                       "Siegel der Weisheit", "Siegel des Lichts", "Siegel der Gerechtigkeit" },
+            dauer = 30, warnenAb = 5, wann = "kampf", lautNach = 5, merken = true,
+            verbrauchtDurch = { "Richturteil", "Judgement" } },
           { titel = "Segen (Tank)",
             zauber = { "Segen der Könige", "Segen des Refugiums", "Segen der Macht" },
             zaehltAuch = { "Großer Segen der Könige", "Großer Segen des Refugiums", "Großer Segen der Macht" },
@@ -137,8 +153,9 @@ Leuchtturm_Config = {
             zaehltAuch = { "Großer Segen der Könige", "Großer Segen der Macht", "Großer Segen der Weisheit" },
             dauer = 300, warnenAb = 30, wann = "immer", rollen = { "DD", "Heiler" } },
           { titel = "Aura",
-            zauber = { "Aura der Hingabe", "Vergeltungsaura", "Konzentrationsaura" },
-            dauer = 0, wann = "immer" },
+            zauber = { "Aura der Hingabe", "Vergeltungsaura", "Konzentrationsaura", "Aura der Heiligkeit",
+                       "Aura des Schattenwiderstands", "Aura des Frostwiderstands", "Aura des Feuerwiderstands" },
+            dauer = 0, wann = "immer", merken = true },
         },
 
         DRUID = {

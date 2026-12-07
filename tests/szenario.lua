@@ -394,6 +394,84 @@ if rolle == "hexer" then
 end
 
 -- ============================================================================
+-- Paladin: Siegel (Wunsch 07.12.2026)
+if rolle == "paladin" then
+  M.spieler = { name = "Paladinname", realm = "Forever", klasse = "PALADIN", stufe = 20, sex = 2 }
+  local ids = { ["Siegel der Rechtschaffenheit"] = 21084, ["Siegel des Kreuzfahrers"] = 21082,
+                ["Richturteil"] = 20271, ["Aura der Hingabe"] = 465, ["Vergeltungsaura"] = 7294 }
+  local namen = {}
+  for n, id in pairs(ids) do namen[id] = n end
+  C_Spell.GetSpellInfo = function(n)
+    local name = type(n) == "number" and namen[n] or (ids[n] and n)
+    if name then return { name = name, iconID = ids[name], spellID = ids[name], castTime = 0 } end
+  end
+  C_Spell.GetSpellName = function(id) return namen[id] end
+  local auren, gesperrt = {}, false
+  C_UnitAuras.GetAuraDataByIndex = function(_, i, filter) if filter ~= "HARMFUL" then return auren[i] end end
+  C_Secrets = { ShouldAurasBeSecret = function() return gesperrt end }
+  local toene, texte = {}, {}
+  PlaySound = function(id) toene[#toene + 1] = id end
+  RaidNotice_AddMessage = function(_, t) texte[#texte + 1] = t end
+  M.LadeAddon(addon)
+  Login(); Ausgabe()
+  local uhr
+  for _, f in ipairs(M.alleFrames) do if f.scripts.OnUpdate then uhr = f end end
+  local function Tick(sek) M.Zeitsprung(sek or 0.2); uhr.scripts.OnUpdate(uhr, sek or 0.2) end
+  local function Knopf(muster)
+    for _, f in ipairs(M.alleFrames) do
+      local a = rawget(f, "attr"); if a and a.spell1 and a.spell1:find(muster, 1, true) then return f end
+    end
+  end
+  local function Meldungen() return table.concat(texte, " ") end
+  local siegel = Knopf("Siegel")
+  Pruefe(siegel ~= nil and siegel.shown, "Paladin: Siegel-Knopf sichtbar")
+  Pruefe(siegel and siegel.attr.spell1 == "Siegel der Rechtschaffenheit", "ohne Vorgeschichte: Siegel der Rechtschaffenheit")
+  Pruefe(siegel and siegel.attr.unit == "player", "Siegel wird auf dich gewirkt")
+  Tick(4)
+  Pruefe(not Enthaelt(Meldungen(), "Siegel"), "außerhalb des Kampfes keine Siegel-Warnung")
+  Pruefe(Enthaelt(Befehl("leiste"), "Siegel: |cffff5555fehlt"), "/ltm leiste: Siegel fehlt")
+
+  -- Kreuzfahrer gewirkt (lesbar): aktiv und künftig auf Linksklick
+  auren = { { name = "Siegel des Kreuzfahrers", spellId = 21082, expirationTime = GetTime() + 30, duration = 30, sourceUnit = "player" } }
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "a", 21082); M.Feuer("UNIT_AURA", "player"); Tick()
+  Pruefe(siegel.attr.spell1 == "Siegel des Kreuzfahrers" and LeuchtturmCharDB.leiste.letzter["Siegel"] == "Siegel des Kreuzfahrers",
+    "zuletzt gewirktes Siegel kommt auf Linksklick und wird gemerkt")
+  Pruefe(Enthaelt(Befehl("leiste"), "Siegel: aktiv, noch"), "Siegel aktiv")
+
+  -- Kampf: Auren gesperrt, Richturteil verbraucht das Siegel
+  gesperrt = true; M.kampf = true; M.Feuer("PLAYER_REGEN_DISABLED"); M.Feuer("UNIT_AURA", "player"); Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Siegel: aktiv"), "im Kampf (gesperrt) bleibt das Siegel aktiv")
+  local vorher = #texte
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "b", 20271); Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Siegel: |cffff5555fehlt"), "Richturteil: Siegel fehlt sofort")
+  Pruefe(#texte == vorher, "Siegel fehlt: Button leuchtet, aber noch kein Ton/Text")
+  -- sofort neues Siegel: keine Meldung
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "c", 21082); Tick(); Tick(1)
+  Pruefe(#texte == vorher and Enthaelt(Befehl("leiste"), "Siegel: aktiv, noch"), "Siegel gleich erneuert: keine Meldung")
+  -- Richturteil, dann 5 s kein Siegel: genau eine Meldung
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "d", 20271)
+  for _ = 1, 30 do Tick() end
+  Pruefe(#texte == vorher + 1 and Enthaelt(Meldungen(), "Siegel fehlt!"), "nach 5 s ohne Siegel: eine Meldung")
+  for _ = 1, 20 do Tick() end
+  Pruefe(#texte == vorher + 1, "keine Dauermeldung")
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "e", 21082); Tick()
+
+  -- Kampfende, Aura lesbar: echter Stand gewinnt (Richturteil hat in Wahrheit nicht verbraucht)
+  gesperrt = false; M.kampf = false; M.Feuer("PLAYER_REGEN_ENABLED")
+  auren = { { name = "Siegel des Kreuzfahrers", spellId = 21082, expirationTime = GetTime() + 20, duration = 30, sourceUnit = "player" } }
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "f", 20271); Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Siegel: |cffff5555fehlt"), "Richturteil außerhalb: zunächst fehlt")
+  Tick(); Tick(); Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Siegel: aktiv, noch"), "kurz danach nachgelesen: Siegel doch noch da")
+
+  -- Aura: zuletzt gewirkte merken
+  local aura = Knopf("Aura der Hingabe")
+  Pruefe(aura ~= nil, "Aura-Knopf: ohne Vorgeschichte Aura der Hingabe")
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 7294)
+  Pruefe(aura and aura.attr.spell1 == "Vergeltungsaura", "Aura: zuletzt gewirkte Vergeltungsaura auf Linksklick")
+end
+
+-- ============================================================================
 -- Gnom: Entfesselungskünstler bei Wurzeln/Verlangsamung (Wunsch 02.12.2026)
 if rolle == "gnom" then
   M.spieler = { name = "Gomez", realm = "Forever", klasse = "WARLOCK", stufe = 23, sex = 2 }
