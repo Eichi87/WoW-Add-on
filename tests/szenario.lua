@@ -472,6 +472,95 @@ if rolle == "paladin" then
 end
 
 -- ============================================================================
+-- Paladin: Läutern (Wunsch 07.12.2026)
+if rolle == "laeutern" then
+  M.spieler = { name = "Paladinname", realm = "Forever", klasse = "PALADIN", stufe = 45, sex = 2 }
+  local ids = { ["Läutern"] = 4987, ["Reinigung des Glaubens"] = 1152 }
+  local namen = {}
+  for n, id in pairs(ids) do namen[id] = n end
+  C_Spell.GetSpellInfo = function(n)
+    local name = type(n) == "number" and namen[n] or (ids[n] and n)
+    if name then return { name = name, iconID = ids[name], spellID = ids[name], castTime = 0 } end
+  end
+  C_Spell.GetSpellName = function(id) return namen[id] end
+  local debuffs = { player = {}, party1 = {}, party2 = {} }
+  local raidFilter, gesperrt = true, false
+  C_UnitAuras.GetAuraDataByIndex = function(unit, i, filter)
+    local liste = debuffs[unit] or {}
+    if filter == "HARMFUL|RAID" then
+      if not raidFilter then error("Filter unbekannt") end
+      local n = 0
+      for _, d in ipairs(liste) do
+        if d.dispelName == "Magic" or d.dispelName == "Poison" or d.dispelName == "Disease" then
+          n = n + 1; if n == i then return gesperrt and {} or d end
+        end
+      end
+      return nil
+    end
+    if filter == "HARMFUL" then return liste[i] end
+  end
+  C_Secrets = { ShouldAurasBeSecret = function() return gesperrt end }
+  UnitExists = function(u) return u == "player" or u == "party1" or u == "party2" end
+  UnitIsDeadOrGhost = function() return false end
+  GetNumGroupMembers = function() return 3 end
+  IsInRaid = function() return false end
+  local toene, texte = {}, {}
+  PlaySound = function(id) toene[#toene + 1] = id end
+  RaidNotice_AddMessage = function(_, t) texte[#texte + 1] = t end
+  M.LadeAddon(addon)
+  Login(); Ausgabe()
+  local uhr
+  for _, f in ipairs(M.alleFrames) do if f.scripts.OnUpdate then uhr = f end end
+  local function Tick(sek) M.Zeitsprung(sek or 0.2); uhr.scripts.OnUpdate(uhr, sek or 0.2) end
+  local knopf
+  for _, f in ipairs(M.alleFrames) do local a = rawget(f, "attr"); if a and a.spell1 == "Läutern" then knopf = f end end
+  Pruefe(knopf ~= nil and knopf.shown, "Paladin: Läutern-Knopf sichtbar")
+  Pruefe(knopf and knopf.attr.unit == "player" and knopf.attr.spell2 == "Läutern" and knopf.attr.unit2 == "target",
+    "Linksklick auf dich, Rechtsklick aufs Ziel")
+  local function Meldungen() return table.concat(texte, " ") end
+  Tick(4)
+  Pruefe(not Enthaelt(Meldungen(), "Läutern"), "ohne Debuff keine Meldung")
+  Pruefe(Enthaelt(Befehl("leiste"), "Läutern: nichts auf dir, Gruppe: 0"), "/ltm leiste: nichts zu tun")
+
+  -- 1) Fluch kann der Paladin nicht entfernen
+  debuffs.player = { { name = "Fluch der Schwäche", dispelName = "Curse" } }
+  Tick(); Tick(1)
+  Pruefe(not Enthaelt(Meldungen(), "Läutern"), "Fluch: keine Meldung")
+
+  -- 2) Gift auf dir (lesbar): grün, Ton, Text
+  debuffs.player = { { name = "Fluch der Schwäche", dispelName = "Curse" }, { name = "Schwaches Gift", dispelName = "Poison" } }
+  Tick()
+  Pruefe(Enthaelt(Meldungen(), "Gift auf dir: Läutern – klicken!"), "Gift auf dir: Bildschirmtext")
+  Pruefe(toene[#toene] == 12197, "eigener Ton (Boss-Emote)")
+  local vorher = #texte
+  Tick(); Tick(1)
+  Pruefe(#texte == vorher, "keine Dauermeldung")
+  debuffs.player = {}; Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Läutern: nichts auf dir"), "Debuff weg: wieder ruhig")
+
+  -- 3) Im Kampf gesperrt: Filter RAID liefert nur noch, dass es einen gibt
+  gesperrt = true; M.kampf = true; M.Feuer("PLAYER_REGEN_DISABLED")
+  debuffs.player = { { name = "Frostblitz", dispelName = "Magic" } }
+  Tick()
+  Pruefe(#texte == vorher + 1 and Enthaelt(texte[#texte], "Debuff auf dir"), "gesperrt: über Spiel-Filter erkannt (Typ unbekannt)")
+  Pruefe(Enthaelt(Befehl("leiste"), "erkannt über Spiel"), "/ltm leiste nennt den Weg")
+  debuffs.player = {}; Tick()
+
+  -- 4) Gruppe: zwei Mitglieder vergiftet → gelb mit Zahl, kein Ton
+  vorher = #texte
+  debuffs.party1 = { { name = "Krankheit", dispelName = "Disease" } }
+  debuffs.party2 = { { name = "Gift", dispelName = "Poison" } }
+  Tick(1.1)
+  Pruefe(Enthaelt(Befehl("leiste"), "Gruppe: 2 betroffen"), "Gruppe: 2 betroffen")
+  Pruefe(#texte == vorher, "Gruppe: kein Ton/Text")
+
+  -- 5) Ohne RAID-Filter und gesperrt: nichts lesbar
+  raidFilter = false; debuffs.party1, debuffs.party2 = {}, {}
+  Tick(1.1)
+  Pruefe(Enthaelt(Befehl("leiste"), "Wege: du gesperrt"), "ohne Filter und gesperrt: Weg gesperrt")
+end
+
+-- ============================================================================
 -- Gnom: Entfesselungskünstler bei Wurzeln/Verlangsamung (Wunsch 02.12.2026)
 if rolle == "gnom" then
   M.spieler = { name = "Gomez", realm = "Forever", klasse = "WARLOCK", stufe = 23, sex = 2 }
