@@ -71,7 +71,7 @@ Paladin Tank, Druide Tank, Priester Heilig; Krieger, Jäger, Magier, Hexenmeiste
 - `tests/alle_tests.sh`: 173 Prüfungen, alle bestanden.
 
 ## Offene Punkte
-0. v0.8.0 ingame prüfen (Paladin): Siegel-Button, verbraucht Richturteil das Siegel wirklich, Ton nach 5 s ohne Siegel, Klick wirkt zuletzt benutztes Siegel. Unklar, wessen Paladin (Config hat nur Platzhalter „Paladinname“).
+0. v0.8.0 ingame prüfen (Paladin): Siegel-Button, verbraucht Richturteil das Siegel wirklich, Ton nach 5 s ohne Siegel, Klick wirkt zuletzt benutztes Siegel. Daniel hat den Paladin in seiner lokalen Config eingetragen (Name nicht im Repo).
 0. v0.7.0 ingame prüfen (Gnom): leuchtet Entfesselungskünstler bei Wurzeln und Verlangsamung, über welchen Weg (`/ltm fessel`, `/ltm leiste`), Fehlalarme (z. B. Betäubung, Reittier, Wasser)?
 0. v0.6.0 ingame prüfen (Gomez): leuchtet Schattentrance im Kampf, über welchen Weg (`/ltm leiste`), Ton/Text deutlich genug, trifft der Klick das Ziel.
 1. Kinderkrankheiten aus dem zweiten Ingame-Test (28.11.) beschreiben lassen und beheben; Verschieben/Skalieren ingame prüfen.

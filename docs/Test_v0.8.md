@@ -4,12 +4,24 @@ Dauer: etwa 10 Minuten mit einem Paladin.
 
 ## Installieren
 1. WoW beenden (oder ausloggen).
-2. In `World of Warcraft\_forever_\Interface\AddOns\` den alten Ordner `Leuchtturm` löschen
-   (`Leuchtturm_Sync` daneben stehen lassen).
-3. Aus der ZIP den Ordner `Leuchtturm` dorthin kopieren. Wer seine `Config.lua` angepasst hat:
-   im Block `PALADIN = { … }` den neuen Eintrag `titel = "Siegel"` übernehmen.
-4. In `Config.lua` den Platzhalter `["Paladinname"]` durch den echten Namen des Paladins ersetzen
-   (und `spieler`/`rolle` anpassen). Danach mit dem Paladin einloggen.
+2. Deine eigene `Leuchtturm\Config.lua` vorher an einen sicheren Ort kopieren (z. B. Desktop).
+3. In `World of Warcraft\_forever_\Interface\AddOns\` den alten Ordner `Leuchtturm` löschen
+   (`Leuchtturm_Sync` daneben stehen lassen) und den Ordner `Leuchtturm` aus der ZIP dorthin kopieren.
+4. Deine gesicherte `Config.lua` zurück in den Ordner `Leuchtturm` kopieren (die aus der ZIP überschreiben),
+   damit deine Charaktere erhalten bleiben.
+5. In deiner `Config.lua` im Block `PALADIN = {` direkt nach dem Eintrag „Zorn der Gerechtigkeit“
+   den Siegel-Eintrag einfügen (steht unten zum Kopieren). Speichern, mit dem Paladin einloggen.
+
+```lua
+          { titel = "Siegel",
+            zauber = { "Siegel der Rechtschaffenheit", "Siegel des Befehls", "Siegel des Kreuzfahrers",
+                       "Siegel der Weisheit", "Siegel des Lichts", "Siegel der Gerechtigkeit" },
+            dauer = 30, warnenAb = 5, wann = "kampf", lautNach = 5, merken = true,
+            verbrauchtDurch = { "Richturteil", "Judgement" } },
+```
+
+Optional: Beim Eintrag `titel = "Aura"` hinten `merken = true` ergänzen, dann merkt sich auch der
+Aura-Button die zuletzt gewirkte Aura.
 
 ## Testen
 | Schritt | Erwartung |
