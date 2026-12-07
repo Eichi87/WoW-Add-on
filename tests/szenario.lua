@@ -868,5 +868,100 @@ if rolle == "befunde" then
   Pruefe(Enthaelt(t, "Gomez") and Enthaelt(t, "Rezepte offen"), "/ltm daten zeigt offene Rezepte")
 end
 
+-- ============================================================================
+-- Wetz- und Gewichtssteine (Wunsch 07.12.2026: „Rauer Gewichtstein usw.“)
+if rolle == "steine" or rolle == "steinehexer" then
+  local istHexer = rolle == "steinehexer"
+  M.spieler = { name = istHexer and "Gomez" or "Guile", realm = "Forever",
+                klasse = istHexer and "WARLOCK" or "WARRIOR", stufe = 20, sex = 2 }
+  M.Item(2862, { name = "Rauer Wetzstein", klasse = 0 })
+  M.Item(2863, { name = "Grober Wetzstein", klasse = 0 })
+  M.Item(3239, { name = "Rauer Gewichtsstein", klasse = 0 })
+  M.Item(9030, { name = "Kurzschwert", slot = "INVTYPE_WEAPON", klasse = 2, unterklasse = 7 })
+  M.Item(9031, { name = "Streitkolben", slot = "INVTYPE_WEAPON", klasse = 2, unterklasse = 4 })
+  M.Item(9032, { name = "Faustklinge", slot = "INVTYPE_WEAPON", klasse = 2, unterklasse = 13 })
+  local ausr = { [16] = 9030 }
+  local taschen = { [2862] = 3, [2863] = 1, [3239] = 2 }
+  local verz = { false, 0, false, 0 }   -- Haupt: hat, rest ms; Neben: hat, rest ms
+  local gesperrt = false
+  function GetInventoryItemID(_, platz) return ausr[platz] end
+  function GetItemInfoInstant(id) local it = M.items[id]; if it then return id, "", "", it.slot, 1, it.klasse, it.unterklasse end end
+  function GetItemCount(id) return taschen[id] or 0 end
+  function GetItemIcon(id) return id end
+  issecretvalue = function(v) return gesperrt and v == "geheim" end
+  function GetWeaponEnchantInfo()
+    if gesperrt then return "geheim" end
+    return verz[1], verz[2], 0, nil, verz[3], verz[4], 0, nil
+  end
+  local texte = {}
+  RaidNotice_AddMessage = function(_, t) texte[#texte + 1] = t end
+  M.LadeAddon(addon)
+  Login(); Ausgabe()
+  local uhr
+  for _, f in ipairs(M.alleFrames) do if f.scripts.OnUpdate then uhr = f end end
+  local function Tick(sek) M.Zeitsprung(sek or 0.2); uhr.scripts.OnUpdate(uhr, sek or 0.2) end
+  local function Knopf(hand)
+    for _, f in ipairs(M.alleFrames) do
+      local a = rawget(f, "attr")
+      if a and a.macrotext1 and a.macrotext1:find("/use " .. hand, 1, true) and f.shown then return f end
+    end
+  end
+  local function Bag() M.Feuer("BAG_UPDATE_DELAYED") end
+
+  if istHexer then
+    Tick(2)
+    Pruefe(Knopf(16) == nil and not Enthaelt(Befehl("leiste"), "Stein"), "Hexenmeister: kein Stein-Eintrag (nurKlassen)")
+  else
+    -- Schwert: bester Wetzstein (Grober vor Rauer), kein Gewichtsstein
+    local k = Knopf(16)
+    Pruefe(k ~= nil, "Krieger mit Schwert: Stein-Knopf Haupthand sichtbar")
+    Pruefe(k and k.attr.type1 == "macro" and k.attr.macrotext1 == "/use item:2863\n/use 16",
+      "Klick benutzt Groben Wetzstein auf Haupthand")
+    Pruefe(Knopf(17) == nil, "ohne Nebenhandwaffe kein Nebenhand-Knopf")
+    Tick(4); Tick()
+    local t = Befehl("leiste")
+    Pruefe(Enthaelt(t, "Stein (Haupthand): |cffff5555fehlt|r – Klick: Grober Wetzstein (1 in den Taschen)"), "/ltm leiste: Stein fehlt, Klick-Stein genannt")
+    Pruefe(Enthaelt(t, "Stein (Nebenhand): |cff999999ausgeblendet:|r keine Waffe in der Nebenhand"), "/ltm leiste: Nebenhand-Grund")
+    Pruefe(Enthaelt(table.concat(texte, " "), "Stein (Haupthand) fehlt!"), "Warnung: Stein fehlt")
+
+    -- Stein drauf: aktiv mit Restzeit
+    verz[1], verz[2] = true, 1800 * 1000
+    Tick(1.1)
+    Pruefe(Enthaelt(Befehl("leiste"), "Stein (Haupthand): aktiv, noch 30m"), "Stein aktiv, noch 30 Minuten")
+    -- Grober verbraucht → Rauer
+    taschen[2863] = nil; Bag()
+    Pruefe(Knopf(16) and Knopf(16).attr.macrotext1 == "/use item:2862\n/use 16", "nach Verbrauch: Rauer Wetzstein")
+    -- läuft aus
+    verz[2] = 50 * 1000; Tick(1.1)
+    Pruefe(Enthaelt(table.concat(texte, " "), "Stein (Haupthand) läuft aus!"), "Warnung: Stein läuft aus")
+
+    -- Streitkolben: Gewichtsstein
+    ausr[16] = 9031; M.Feuer("PLAYER_EQUIPMENT_CHANGED")
+    Pruefe(Knopf(16) and Knopf(16).attr.macrotext1 == "/use item:3239\n/use 16", "Streitkolben: Rauer Gewichtsstein")
+    -- keine Gewichtssteine mehr: Knopf weg, Grund genannt
+    taschen[3239] = nil; Bag()
+    Pruefe(Knopf(16) == nil, "ohne passenden Stein kein Knopf")
+    Pruefe(Enthaelt(Befehl("leiste"), "kein passender Stein in den Taschen (stumpf – Gewichtsstein)"), "/ltm leiste nennt fehlenden Stein")
+
+    -- Beidhändig: Schwert links, Faustwaffe rechts
+    ausr[16], ausr[17] = 9031, 9032; taschen[3239] = 2; M.Feuer("PLAYER_EQUIPMENT_CHANGED")
+    Pruefe(Knopf(17) and Knopf(17).attr.macrotext1 == "/use item:2862\n/use 17", "Faustwaffe Nebenhand: Wetzstein (beide Sorten erlaubt)")
+    verz[3], verz[4] = false, 0; Tick(1.1)
+    Pruefe(Enthaelt(Befehl("leiste"), "Stein (Nebenhand): |cffff5555fehlt|r"), "Nebenhand getrennt bewertet")
+    -- Schild in der Nebenhand
+    ausr[17] = 9025; M.Feuer("PLAYER_EQUIPMENT_CHANGED")
+    Pruefe(Knopf(17) == nil, "Schild: kein Nebenhand-Knopf")
+
+    -- im Kampf gesperrt: Stand bleibt, kein Fehler
+    verz[1], verz[2] = true, 600 * 1000; Tick(1.1)
+    gesperrt = true; M.kampf = true; M.Feuer("PLAYER_REGEN_DISABLED"); Tick(1.1)
+    Pruefe(Enthaelt(Befehl("leiste"), "Stein (Haupthand): aktiv, noch 10m"), "im Kampf gesperrt: geschätzter Stand bleibt")
+    taschen[3239] = nil; Bag()
+    Pruefe(Knopf(16) ~= nil, "im Kampf wird der Knopf nicht umgebaut")
+    gesperrt = false; M.kampf = false; M.Feuer("PLAYER_REGEN_ENABLED")
+    Pruefe(Knopf(16) == nil, "nach dem Kampf nachgeholt")
+  end
+end
+
 print(("%s: %d Prüfungen bestanden, %d Fehler"):format(rolle, gut, fehler))
 os.exit(fehler == 0 and 0 or 1)

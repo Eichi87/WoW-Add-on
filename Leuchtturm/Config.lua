@@ -25,6 +25,7 @@
 
   2) LEISTE JE KLASSE (weiter unten)
      art        : "buff" (Standard), "waffe" (Waffenverzauberung),
+                  "stein" (Wetz-/Gewichtsstein auf der Waffe),
                   "pet" (Begleiter), "zaehler" (Gegenstand in Taschen),
                   "munition" (angelegte Munition),
                   "proc" (kurzer Proc, z. B. Schattentrance – leuchtet violett),
@@ -54,12 +55,17 @@
                   Sekunden fehlt bzw. ausläuft (der Button leuchtet trotzdem sofort)
      item       : nur "zaehler": Gegenstands-ID (Seelensplitter = 6265)
      minimum    : nur "zaehler"/"munition": darunter wird gewarnt
-     hand       : nur "waffe": "haupt" (Standard) oder "neben"
+     hand       : nur "waffe"/"stein": "haupt" (Standard) oder "neben"
      aura       : nur "proc": Name(n) des Proc-Buffs (z. B. "Schattentrance")
      auraID     : nur "proc": Zauber-ID des Proc-Buffs (Schattentrance = 17941)
      meldung    : nur "proc": eigener Bildschirmtext (sonst "Titel! Zauber ist sofort")
      ton        : nur "proc": eigene Sound-ID (sonst Wecker-Ton)
      zauberzeit : nur "proc": false = Erkennung über Zauberzeit 0 abschalten
+     nurKlassen : optional, z. B. { "WARRIOR", "ROGUE" } – nur für diese Klassen
+                  (praktisch in der Liste für alle Klassen)
+     steine     : nur "stein", optional – eigene Steinlisten (Gegenstands-IDs,
+                  bester zuerst): { scharf = { … }, stumpf = { … } }.
+                  Ohne Angabe: Verdichteter bis Rauer Wetz- bzw. Gewichtsstein.
      voelker    : optional, z. B. { "Gnome" } – nur bei diesem Volk (englischer
                   Volksname des Spiels: Human, Dwarf, NightElf, Gnome, Orc, ...)
      abklingzeit: nur "befreien": Startwert in Sekunden (lernt das Addon selbst)
@@ -138,6 +144,15 @@ Leuchtturm_Config = {
           voelker = { "Human" }, gegen = { "STUN" }, abklingzeit = 180,
           debuffs = { "Hammer der Gerechtigkeit", "Nierenhieb", "Fieser Trick", "Erschütternder Schlag",
                       "Hieb", "Anspringen", "Kriegsdonner", "Betäubung", "Betäubt" } },
+        -- Wetz-/Gewichtsstein: passend zur Waffe (Klinge = Wetzstein, stumpf =
+        -- Gewichtsstein). Button nur, wenn ein passender Stein in den Taschen ist;
+        -- Klick benutzt den besten davon auf die Waffe. Nebenhand nur mit Waffe dort.
+        { art = "stein", titel = "Stein (Haupthand)", hand = "haupt",
+          nurKlassen = { "WARRIOR", "ROGUE", "PALADIN" },
+          dauer = 1800, warnenAb = 60, wann = "immer" },
+        { art = "stein", titel = "Stein (Nebenhand)", hand = "neben",
+          nurKlassen = { "WARRIOR", "ROGUE" },
+          dauer = 1800, warnenAb = 60, wann = "immer" },
       },
 
       klassen = {
