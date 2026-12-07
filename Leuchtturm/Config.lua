@@ -29,7 +29,9 @@
                   "munition" (angelegte Munition),
                   "proc" (kurzer Proc, z. B. Schattentrance – leuchtet violett),
                   "befreien" (Volksfähigkeit gegen Kontrollverlust, z. B.
-                  Entfesselungskünstler, Überlebenswille – leuchtet türkis)
+                  Entfesselungskünstler, Überlebenswille – leuchtet türkis),
+                  "reinigen" (Debuff entfernen, z. B. Läutern – leuchtet grün,
+                  wenn du einen hast, gelb mit Anzahl, wenn jemand aus der Gruppe)
      titel      : Anzeigename
      zauber     : Zaubername wie im Zauberbuch (deutscher Client!) oder
                   eine Liste – dann zählt jeder davon, gewirkt wird der
@@ -64,6 +66,9 @@
      gegen      : nur "befreien": Arten des Kontrollverlusts, gegen die die
                   Fähigkeit hilft: "ROOT" (Wurzeln), "SNARE" (Verlangsamung),
                   "STUN" (Betäubung). Ohne Angabe: { "ROOT", "SNARE" }
+     typen      : nur "reinigen": je Zauber die Debuff-Typen, die er entfernt
+                  ("Magic", "Poison", "Disease", "Curse")
+     gruppe     : nur "reinigen": false = nur auf dich achten, nicht auf die Gruppe
      debuffs    : nur "befreien": Debuff-Namen, die als Fessel zählen
                   (zusätzlicher Erkennungsweg, solange Auren lesbar sind)
 
@@ -154,6 +159,14 @@ Leuchtturm_Config = {
                        "Siegel der Weisheit", "Siegel des Lichts", "Siegel der Gerechtigkeit" },
             dauer = 30, warnenAb = 5, wann = "kampf", lautNach = 5, merken = true,
             verbrauchtDurch = { "Richturteil", "Judgement" } },
+          -- Läutern (ab Stufe 42; vorher Reinigung des Glaubens): leuchtet grün mit
+          -- Ton, wenn du einen Debuff hast, den du entfernen kannst – Linksklick
+          -- wirkt auf dich. Gelb mit Zahl: so viele aus der Gruppe haben einen –
+          -- Mitglied anklicken, dann Rechtsklick auf den Button (wirkt aufs Ziel).
+          { art = "reinigen", titel = "Läutern",
+            zauber = { "Läutern", "Reinigung des Glaubens" },
+            typen = { ["Läutern"] = { "Magic", "Poison", "Disease" },
+                      ["Reinigung des Glaubens"] = { "Poison", "Disease" } } },
           { titel = "Segen (Tank)",
             zauber = { "Segen der Könige", "Segen des Refugiums", "Segen der Macht" },
             zaehltAuch = { "Großer Segen der Könige", "Großer Segen des Refugiums", "Großer Segen der Macht" },

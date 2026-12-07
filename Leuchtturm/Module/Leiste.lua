@@ -21,6 +21,12 @@
    proc     – kurzzeitiger Proc (Hexenmeister: Schattentrance). Blass, solange
               nichts los ist; bei Proc leuchtet der Button violett, dazu Ton
               und Bildschirmtext. Linksklick wirkt den Zauber aufs Ziel.
+   reinigen – Debuff entfernen (Paladin: Läutern / Reinigung des Glaubens).
+              Blass, solange nichts zu entfernen ist. Hast du selbst einen
+              Debuff, den du entfernen kannst, leuchtet der Button grün, dazu
+              Ton und Bildschirmtext; Linksklick wirkt auf dich. Hat nur jemand
+              aus der Gruppe einen, leuchtet er gelb mit der Anzahl (ohne Ton);
+              Rechtsklick wirkt auf dein Ziel – das Mitglied also anklicken.
    befreien – Volksfähigkeit gegen Kontrollverlust: Gnom Entfesselungskünstler
               (Wurzeln/Verlangsamung), Mensch Überlebenswille (Betäubung);
               welche Arten zählen, sagt das Config-Feld gegen.
@@ -50,7 +56,10 @@ local MELDUNGEN = {
   munition = { bald = "%s wird knapp!",      fehlt = "%s: keine mehr!" },
   proc     = { bald = "%s!",                 fehlt = "%s!" },
   befreien = { bald = "%s!",                 fehlt = "%s!" },
+  reinigen = { bald = "%s!",                 fehlt = "%s!" },
 }
+local REINIGEN_FARBE = { 0.3, 1, 0.3 }    -- grün
+local TYP_DE = { Magic = "Magie", Poison = "Gift", Disease = "Krankheit", Curse = "Fluch" }
 local PROC_FARBE   = { 0.75, 0.35, 1 }   -- violett
 local FESSEL_FARBE = { 0.2, 0.9, 1 }     -- türkis
 local GRUNDTEMPO   = 7                   -- normale Laufgeschwindigkeit (Meter/s)
@@ -243,7 +252,17 @@ ns:RegistriereModul({
           treffer    = {},    -- Erkennungen je Weg seit Login
           cdBis      = nil,   -- Abklingzeit läuft bis (GetTime())
           gewirkt    = nil,   -- eigener Cast (für die Schätzung, wenn das Spiel sperrt)
+          -- nur "reinigen":
+          typen      = e.typen or {},   -- Zauber → entfernbare Debuff-Typen
+          gruppeAn   = e.gruppe ~= false,
+          selbst     = false, -- du hast einen entfernbaren Debuff
+          selbstTyp  = nil,
+          gruppeN    = 0,     -- so viele andere in der Gruppe haben einen
+          reinigWege = {},
         }
+        if art == "reinigen" and #eintraege[#eintraege].rechts == 0 then
+          eintraege[#eintraege].rechts = zauber   -- Rechtsklick: derselbe Zauber aufs Ziel
+        end
       end
     end
     if #eintraege == 0 then return end
@@ -442,6 +461,7 @@ ns:RegistriereModul({
       btn:SetSize(g, g)
       -- Buffs auf dich selbst, Procs (Schattenblitz) aufs Ziel
       btn:SetAttribute("unit", e.art == "proc" and "target" or "player")
+      if e.art == "reinigen" then btn:SetAttribute("unit2", "target") end
       btn:RegisterForClicks("AnyUp", "AnyDown")
       btn:RegisterForDrag("RightButton")
       btn:SetScript("OnDragStart", function()
@@ -488,6 +508,11 @@ ns:RegistriereModul({
         if e.bekannt then GameTooltip:AddLine("Linksklick: " .. e.bekannt, 1, 1, 1) end
         if e.bekanntRechts then GameTooltip:AddLine("Rechtsklick: " .. e.bekanntRechts, 1, 1, 1) end
         if e.wert then GameTooltip:AddLine(("Anzahl: %d (Minimum %d)"):format(e.wert, e.minimum), 1, 1, 1) end
+        if e.art == "reinigen" then
+          GameTooltip:AddLine("Rechtsklick wirkt auf dein Ziel.", 1, 1, 1)
+          GameTooltip:AddLine("Grün: du hast einen Debuff, den du entfernen kannst.", 1, 1, 1)
+          GameTooltip:AddLine("Gelb mit Zahl: so viele in der Gruppe haben einen.", 1, 1, 1)
+        end
         if e.art == "proc" then
           GameTooltip:AddLine("Leuchtet violett, sobald der Proc da ist.", 1, 1, 1)
           GameTooltip:AddLine(("Procs seit Login: %d"):format(e.anzahl), 1, 1, 1)
@@ -595,6 +620,8 @@ ns:RegistriereModul({
         if neu == "bald" then r, gr, b = 1, 0.82, 0 end
         if neu == "proc" then r, gr, b = PROC_FARBE[1], PROC_FARBE[2], PROC_FARBE[3] end
         if neu == "fessel" then r, gr, b = FESSEL_FARBE[1], FESSEL_FARBE[2], FESSEL_FARBE[3] end
+        if neu == "reinigen" then r, gr, b = REINIGEN_FARBE[1], REINIGEN_FARBE[2], REINIGEN_FARBE[3] end
+        if neu == "gruppe" then r, gr, b = 1, 0.82, 0 end
         e.btn:SetAlpha(1)
         e.icon:SetDesaturated(false)
         e.rahmen:SetVertexColor(r, gr, b); e.rahmen:Show()
@@ -625,6 +652,13 @@ ns:RegistriereModul({
           if icon then text = ("|T%s:0|t %s |T%s:0|t"):format(icon, text, icon) end
           -- eigener Ton (Bereitschaftscheck-Glocke), damit er nicht mit Procs verwechselt wird
           Warnen(text, e.procTon or SOUNDKIT.READY_CHECK or 8960)
+        end
+        if neu == "reinigen" then
+          local icon = e.icon:GetTexture()
+          local text = ("%s auf dir: %s – klicken!"):format(TYP_DE[e.selbstTyp] or "Debuff", e.titel)
+          if icon then text = ("|T%s:0|t %s |T%s:0|t"):format(icon, text, icon) end
+          -- eigener Ton (Boss-Emote), damit er sich von Proc und Fessel unterscheidet
+          Warnen(text, SOUNDKIT.RAID_BOSS_EMOTE_WARNING or 12197)
         end
       end
     end
@@ -878,9 +912,92 @@ ns:RegistriereModul({
       LeseAbklingzeit(e, jetzt)
     end
 
-    -- Liefert Zustand ("aktiv" | "bald" | "fehlt" | "proc" | "fessel") und Text
+    -- -----------------------------------------------------------------
+    -- Reinigen (Läutern): entfernbarer Debuff auf dir oder in der Gruppe?
+    -- Zwei Wege, jeder reicht:
+    --  1. Filter "HARMFUL|RAID": das Spiel liefert nur Debuffs, die du
+    --     entfernen kannst. Schon dass es einen Eintrag gibt, reicht – auch
+    --     wenn Name und Typ im Kampf gesperrt sind.
+    --  2. Debuff-Typ (Magie/Gift/Krankheit) selbst prüfen, solange lesbar.
+    -- Liefert true/false (nil = nichts lesbar), Weg und Typ.
+    -- -----------------------------------------------------------------
+    local function ReinigbarAuf(unit, typen)
+      if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return nil end
+      local raid
+      local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, 1, "HARMFUL|RAID")
+      if ok and not ns.IstGeheim(a) then
+        if a ~= nil then
+          local typ = type(a) == "table" and a.dispelName
+          if ns.IstGeheim(typ) then typ = nil end
+          return true, "Spiel", typ
+        end
+        raid = false
+      end
+      if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then return raid, nil end
+      local ok2, typ = pcall(function()
+        for i = 1, 40 do
+          local d = C_UnitAuras.GetAuraDataByIndex(unit, i, "HARMFUL")
+          if not d then return false end
+          local t = d.dispelName
+          if ns.IstGeheim(t) then return nil end
+          if t and typen[t] then return t end
+        end
+        return false
+      end)
+      if ok2 and typ then return true, "Typ", typ end
+      if ok2 and typ == false then return false, nil end
+      return raid, nil
+    end
+
+    local function Gruppenmitglieder()
+      local units = {}
+      local inRaid = IsInRaid and IsInRaid()
+      local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+      if inRaid then
+        for i = 1, n do
+          local u = "raid" .. i
+          if not (UnitIsUnit and UnitIsUnit(u, "player")) then units[#units + 1] = u end
+        end
+      else
+        for i = 1, 4 do units[#units + 1] = "party" .. i end
+      end
+      return units
+    end
+
+    local function PruefeReinigen(e, jetzt, mitGruppe)
+      local typen = Menge(e.typen[e.bekannt] or { "Magic", "Poison", "Disease" })
+      local selbst, weg, typ = ReinigbarAuf("player", typen)
+      if e.testBis then
+        if jetzt < e.testBis then selbst, weg, typ = true, "Test", "Magic" else e.testBis = nil end
+      end
+      e.reinigWege.selbst = selbst == nil and "gesperrt" or "lesbar"
+      if selbst and not e.selbst then
+        e.quelle, e.anzahl = weg, e.anzahl + 1
+      end
+      e.selbst, e.selbstTyp = selbst == true, typ
+      if mitGruppe then
+        local n, gesperrt = 0, false
+        if e.gruppeAn then
+          for _, u in ipairs(Gruppenmitglieder()) do
+            local da = Sicher(UnitExists, u)
+            if da and not Sicher(UnitIsDeadOrGhost, u) then
+              local hat = ReinigbarAuf(u, typen)
+              if hat then n = n + 1 elseif hat == nil then gesperrt = true end
+            end
+          end
+        end
+        e.gruppeN = n
+        e.reinigWege.gruppe = not e.gruppeAn and "aus" or (gesperrt and "teils gesperrt" or "lesbar")
+      end
+    end
+
+    -- Liefert Zustand ("aktiv" | "bald" | "fehlt" | "proc" | "fessel" | "reinigen" | "gruppe") und Text
     local function Bewerte(e, jetzt)
-      if e.art == "befreien" then
+      if e.art == "reinigen" then
+        if e.selbst then return "reinigen", "!" end
+        if e.gruppeN > 0 then return "gruppe", tostring(e.gruppeN) end
+        return "aktiv", nil
+      elseif e.art == "befreien" then
         local cdText = e.cdBis and Zeitformat(e.cdBis - jetzt) or nil
         if e.fesselArt and not e.cdBis then return "fessel", "!" end
         return "aktiv", cdText
@@ -924,7 +1041,8 @@ ns:RegistriereModul({
       local jetzt = GetTime()
       if jetzt < stummBis then return end      -- Daten nach Ladebildschirm abwarten
       if testBis and jetzt > testBis then testBis = nil; AktualisiereBuffs(); Langsam(); AlleSweeps() end
-      if wartenLangsam <= 0 then wartenLangsam = TAKT_LANGSAM; Langsam() end
+      local langsamJetzt = wartenLangsam <= 0
+      if langsamJetzt then wartenLangsam = TAKT_LANGSAM; Langsam() end
       if nachlesenAb and jetzt >= nachlesenAb then nachlesenAb = nil; AktualisiereBuffs(); AlleSweeps() end
 
       local wirkbar = KannWirken()
@@ -932,8 +1050,9 @@ ns:RegistriereModul({
         if e.sichtbar then
           if e.art == "proc" then PruefeProc(e, jetzt) end
           if e.art == "befreien" then PruefeFessel(e, jetzt) end
+          if e.art == "reinigen" then PruefeReinigen(e, jetzt, langsamJetzt) end
           local zustand, text = Bewerte(e, jetzt)
-          local scharf = wirkbar and (imKampf or e.wann == "immer" or testBis ~= nil or e.art == "proc" or e.art == "befreien")
+          local scharf = wirkbar and (imKampf or e.wann == "immer" or testBis ~= nil or e.art == "proc" or e.art == "befreien" or e.art == "reinigen")
           if zustand ~= "aktiv" and not scharf then
             -- Zähler zeigen ihre Zahl auch in Ruhe; Buffs nicht
             SetzeZustand(e, "ruhe", (e.art == "zaehler" or e.art == "munition") and text or nil)
@@ -1074,6 +1193,12 @@ ns:RegistriereModul({
             wege[#wege + 1] = "Zauberzeit " .. (e.zeitZuletzt and ("%.1f s"):format(e.zeitZuletzt / 1000) or "unbekannt")
           end
           status = status .. " – " .. table.concat(wege, ", ")
+        elseif e.art == "reinigen" then
+          status = e.selbst and ("|cff4dff4dDebuff auf dir|r (%s, erkannt über %s)"):format(TYP_DE[e.selbstTyp] or "Typ gesperrt", e.quelle or "?")
+                   or "nichts auf dir"
+          status = status .. (", Gruppe: %d betroffen"):format(e.gruppeN)
+            .. (" – Wege: du %s, Gruppe %s, %d Erkennungen seit Login"):format(
+                 e.reinigWege.selbst or "?", e.reinigWege.gruppe or "?", e.anzahl)
         elseif e.art == "befreien" then
           status = e.fesselArt and ("|cff33e6ff%s|r (erkannt über %s)"):format(e.fesselArt, e.quelle or "?") or "frei"
           if e.cdBis then
@@ -1110,6 +1235,7 @@ ns:RegistriereModul({
       for _, e in ipairs(eintraege) do
         if e.art == "proc" then e.testBis = GetTime() + e.startDauer end
         if e.art == "befreien" then e.testBis = GetTime() + 8; e.gewirkt, e.cdBis = nil, nil end
+        if e.art == "reinigen" then e.testBis = GetTime() + 8 end
         if e.art == "buff" or e.art == "waffe" then
           e.ablauf, e.dauer = GetTime() + 5, 5
           SetzeSweep(e)

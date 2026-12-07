@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.9.0)
+# Leuchtturm – Addon für WoW: Forever (v0.9.1)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -65,6 +65,14 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
   zuletzt selbst gewirkt hast (je Charakter gemerkt), vorher Siegel der Rechtschaffenheit.
   Auch der Aura-Button merkt sich jetzt die zuletzt gewirkte Aura (inkl. Widerstandsauren).
   Wer lieber sofort einen Ton will: in `Config.lua` beim Siegel `lautNach = 0` setzen.
+- **Paladin: Läutern** (seit v0.9; vor Stufe 42 Reinigung des Glaubens). Hast du einen Debuff, den
+  du entfernen kannst (Magie, Gift, Krankheit), leuchtet der Button **grün**, dazu ein eigener Ton und
+  „Gift auf dir: Läutern – klicken!" (im Kampf ggf. nur „Debuff auf dir"). Linksklick wirkt auf dich.
+  Hat nur jemand aus der Gruppe so einen Debuff, leuchtet er **gelb** mit der Anzahl, ohne Ton:
+  Mitglied anklicken, dann **Rechtsklick** auf den Button – der wirkt aufs Ziel. Erkannt wird über den
+  Spielfilter „nur entfernbare Debuffs" (reicht auch im Kampf, solange das Spiel verrät, dass es einen
+  gibt) und außerhalb der Kampfsperre zusätzlich über den Debuff-Typ. `/ltm leiste` zeigt, was lesbar war.
+  Nur auf dich achten: beim Eintrag `gruppe = false` setzen.
 - **Hexenmeister: Schattentrance** (seit v0.6). Procct „Einbruch der Nacht", leuchtet der
   Schattenblitz-Button **violett** und pulsiert, die Restsekunden laufen herunter, dazu ein
   Weckerton und in der Bildschirmmitte „Schattentrance! Schattenblitz ist sofort". Linksklick
@@ -81,7 +89,7 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
   Netz, Kniesehne …, nur außerhalb der Kampfsperre) und „Bewegungstaste gedrückt, aber du bewegst dich
   nicht" (nicht bei Betäubung/Furcht, soweit das Spiel das verrät). `/ltm leiste` zeigt, welche Wege
   funktionieren und wie oft jeder gegriffen hat; `/ltm fessel` schreibt jede Erkennung in den Chat.
-- **Mensch: Überlebenswille** (seit v0.9, für jede Klasse). Bist du **betäubt** und ist die
+- **Mensch: Überlebenswille** (seit v0.9.1, für jede Klasse). Bist du **betäubt** und ist die
   Volksfähigkeit bereit, leuchtet ihr Button türkis, dazu dieselbe Glocke und „Betäubung: Überlebenswille –
   klicken!". In Forever hebt Überlebenswille nur Betäubungen auf (3 min Abklingzeit), deshalb meldet
   der Button weder Wurzeln noch Verlangsamung, Furcht oder Verwandlung. Erkannt wird über die
