@@ -27,11 +27,13 @@
               Ton und Bildschirmtext; Linksklick wirkt auf dich. Hat nur jemand
               aus der Gruppe einen, leuchtet er gelb mit der Anzahl (ohne Ton);
               Rechtsklick wirkt auf dein Ziel – das Mitglied also anklicken.
-   befreien – Volksfähigkeit gegen Wurzeln/Verlangsamung (Gnom: Entfesselungs-
-              künstler). Blass, solange du frei bist (mit Abklingzeit);
-              bist du gefesselt oder verlangsamt und ist die Fähigkeit bereit,
+   befreien – Volksfähigkeit gegen Kontrollverlust: Gnom Entfesselungskünstler
+              (Wurzeln/Verlangsamung), Mensch Überlebenswille (Betäubung);
+              welche Arten zählen, sagt das Config-Feld gegen.
+              Blass, solange du frei bist (mit Abklingzeit); bist du
+              gefesselt/betäubt und ist die Fähigkeit bereit,
               leuchtet der Button türkis, dazu Ton und Bildschirmtext.
-              Erkennung über vier Wege (siehe PruefeFessel), /ltm fessel
+              Erkennung über bis zu fünf Wege (siehe PruefeFessel), /ltm fessel
               schreibt jede Erkennung in den Chat.
 
   Im Kampf sperrt Forever das Auslesen von Buffs (ggf. auch
@@ -64,8 +66,9 @@ local GRUNDTEMPO   = 7                   -- normale Laufgeschwindigkeit (Meter/s
 local TASTE_WARTEN = 0.4                 -- so lange Bewegungstaste ohne Bewegung = festgewurzelt
 local GCD          = 1.5                 -- kürzere Abklingzeiten sind nur die globale
 
--- Kontrollverlust-Arten des Spiels → Anzeige; nur diese löst Entfesselungskünstler
-local FESSEL_ARTEN = { ROOT = "Wurzeln", SNARE = "Verlangsamung" }
+-- Kontrollverlust-Arten, gegen die ein "befreien"-Eintrag ohne Feld gegen hilft
+local GEGEN_STANDARD = { "ROOT", "SNARE" }
+local KONTROLLE_WARTEN = 0.3             -- so lange ohne Kontrolle und Stillstand = betäubt (Weg 5)
 local KONTROLLE_DE = { STUN = "Betäubung", STUN_MECHANIC = "Betäubung", FEAR = "Furcht",
   FEAR_MECHANIC = "Furcht", CHARM = "Bezauberung", CONFUSE = "Verwirrung", POSSESS = "Besessenheit",
   SILENCE = "Stille", PACIFY = "Befriedung", PACIFYSILENCE = "Befriedung", DISARM = "Entwaffnung",
@@ -176,6 +179,17 @@ ns:RegistriereModul({
     db.dauer = db.dauer or {}
     db.letzter = db.letzter or {}   -- pet: zuletzt beschworener Begleiter je Eintrag
 
+    -- gegen = { "STUN" } usw.; STUN zählt auch STUN_MECHANIC, FEAR auch FEAR_MECHANIC
+    local function GegenMenge(liste)
+      local m = {}
+      for _, a in ipairs(AlsListe(liste or GEGEN_STANDARD)) do
+        a = tostring(a):upper()
+        m[a] = true
+        if a == "STUN" or a == "FEAR" then m[a .. "_MECHANIC"] = true end
+      end
+      return m
+    end
+
     -- -----------------------------------------------------------------
     -- Einträge aufbereiten
     -- -----------------------------------------------------------------
@@ -232,7 +246,8 @@ ns:RegistriereModul({
           -- nur "befreien":
           debuffs    = Menge(AlsListe(e.debuffs)),
           abklingzeit = e.abklingzeit or 105,
-          fesselArt  = nil,   -- "Wurzeln" | "Verlangsamung" | nil = frei
+          gegen      = GegenMenge(e.gegen),
+          fesselArt  = nil,   -- "Wurzeln" | "Verlangsamung" | "Betäubung" | nil = frei
           wege       = {},    -- Stand je Erkennungsweg für /ltm leiste
           treffer    = {},    -- Erkennungen je Weg seit Login
           cdBis      = nil,   -- Abklingzeit läuft bis (GetTime())
@@ -811,12 +826,15 @@ ns:RegistriereModul({
       end
     end
 
-    -- Gefesselt oder verlangsamt? Vier Wege, jeder reicht:
-    --  1. Kontrollverlust des Spiels (Art ROOT/SNARE)
-    --  2. Laufgeschwindigkeit unter normal (Verlangsamung)
+    -- Gefesselt, verlangsamt oder betäubt? Fünf Wege, jeder reicht; welche
+    -- Arten zählen, steht in e.gegen (Standard Wurzeln + Verlangsamung):
+    --  1. Kontrollverlust des Spiels (Art aus e.gegen, z. B. ROOT/SNARE/STUN)
+    --  2. Laufgeschwindigkeit unter normal (nur bei SNARE)
     --  3. Debuff mit bekanntem Namen (Liste in der Config, nur ohne Sperre)
-    --  4. Bewegungstaste gedrückt, aber Geschwindigkeit 0 (Wurzeln) –
+    --  4. Bewegungstaste gedrückt, aber Geschwindigkeit 0 (nur bei ROOT) –
     --     nicht, wenn das Spiel gleichzeitig Betäubung/Furcht o. Ä. meldet
+    --  5. keine volle Kontrolle über die Spielfigur und Stillstand (nur bei
+    --     STUN, nur wenn Weg 1 die Art nicht lesen kann)
     local function PruefeFessel(e, jetzt)
       local art, quelle, info
       if e.testBis then
@@ -828,8 +846,8 @@ ns:RegistriereModul({
       local andereKontrolle = false
       if arten then
         for _, a in ipairs(arten) do
-          if FESSEL_ARTEN[a] then
-            if not art then art, quelle, info = FESSEL_ARTEN[a], "Kontrollverlust", a end
+          if e.gegen[a] then
+            if not art then art, quelle, info = KONTROLLE_DE[a] or a, "Kontrollverlust", a end
           else
             andereKontrolle = true
           end
@@ -841,7 +859,7 @@ ns:RegistriereModul({
 
       local aktuell, lauf = Tempo()
       e.wege.tempo = lauf
-      if lauf and not art then
+      if lauf and not art and e.gegen.SNARE then
         local normal = (BASE_MOVEMENT_SPEED or GRUNDTEMPO)
         if lauf > 0 and lauf < normal * 0.95 then
           art, quelle, info = "Verlangsamung", "Tempo", ("%.1f statt %.1f"):format(lauf, normal)
@@ -852,14 +870,31 @@ ns:RegistriereModul({
       e.wege.debuffs = debuffs ~= nil
       if debuffs and not art then
         for _, n in ipairs(debuffs) do
-          if e.debuffs[n] then art, quelle, info = "Gefesselt", "Debuff", n break end
+          if e.debuffs[n] then
+            art, quelle, info = (e.gegen.ROOT or e.gegen.SNARE) and "Gefesselt" or "Betäubung", "Debuff", n
+            break
+          end
         end
       end
 
-      e.wege.tasten = tastenAktiv
-      if not art and tastenAktiv and tasteSeit and jetzt - tasteSeit >= TASTE_WARTEN
+      e.wege.tasten = tastenAktiv and e.gegen.ROOT and true or nil
+      if not art and e.gegen.ROOT and tastenAktiv and tasteSeit and jetzt - tasteSeit >= TASTE_WARTEN
           and aktuell == 0 and not andereKontrolle then
         art, quelle, info = "Wurzeln", "Tastendruck", "Taste gedrückt, keine Bewegung"
+      end
+
+      if e.gegen.STUN then
+        local voll = HasFullControl and Sicher(HasFullControl)
+        if ns.IstGeheim(voll) then voll = nil end
+        e.wege.steuerung = type(voll) == "boolean" and "lesbar" or (HasFullControl and "gesperrt" or "fehlt")
+        if voll == false and aktuell == 0 and locStand ~= "lesbar" and not andereKontrolle then
+          e.ohneKontrolleSeit = e.ohneKontrolleSeit or jetzt
+          if not art and jetzt - e.ohneKontrolleSeit >= KONTROLLE_WARTEN then
+            art, quelle, info = "Betäubung", "Steuerung", "keine Kontrolle, Stillstand"
+          end
+        else
+          e.ohneKontrolleSeit = nil
+        end
       end
 
       if art ~= e.fesselArt then
@@ -1172,12 +1207,11 @@ ns:RegistriereModul({
             status = status .. (", bereit (Abklingzeit %s)"):format(e.cdQuelle or "?")
           end
           local w = e.wege
-          local wege = {
-            "Kontrollverlust " .. (w.kontrolle or "?"),
-            "Tempo " .. (w.tempo and ("%.1f"):format(w.tempo) or "gesperrt"),
-            "Debuffs " .. (w.debuffs and "lesbar" or "gesperrt"),
-            "Tastendruck " .. (w.tasten and "aktiv" or "nicht verfügbar"),
-          }
+          local wege = { "Kontrollverlust " .. (w.kontrolle or "?") }
+          if e.gegen.SNARE then wege[#wege + 1] = "Tempo " .. (w.tempo and ("%.1f"):format(w.tempo) or "gesperrt") end
+          wege[#wege + 1] = "Debuffs " .. (w.debuffs and "lesbar" or "gesperrt")
+          if e.gegen.ROOT then wege[#wege + 1] = "Tastendruck " .. (w.tasten and "aktiv" or "nicht verfügbar") end
+          if e.gegen.STUN then wege[#wege + 1] = "Steuerung " .. (w.steuerung or "?") end
           local treffer = {}
           for q, n in pairs(e.treffer) do treffer[#treffer + 1] = q .. " " .. n end
           table.sort(treffer)
@@ -1208,7 +1242,7 @@ ns:RegistriereModul({
         end
       end
     end)
-    ns:RegistriereBefehl("fessel", "Protokoll an/aus: jede Erkennung von Wurzeln/Verlangsamung im Chat", function()
+    ns:RegistriereBefehl("fessel", "Protokoll an/aus: jede Erkennung von Wurzeln/Verlangsamung/Betäubung im Chat", function()
       db.fesselProtokoll = not db.fesselProtokoll or nil
       ns.Ausgabe(db.fesselProtokoll and "Fessel-Protokoll an: jede Erkennung erscheint hier im Chat. Aus mit /ltm fessel."
                  or "Fessel-Protokoll aus.")
