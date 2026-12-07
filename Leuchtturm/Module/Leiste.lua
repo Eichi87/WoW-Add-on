@@ -15,6 +15,11 @@
               zuletzt selbst gewirkten Zauber (Paladin: Siegel, Aura);
               verbrauchtDurch = Zauber, der den Buff wegnimmt (Richturteil).
    waffe    – Waffenverzauberung (Schamane)
+   stein    – Wetz-/Gewichtsstein auf der Waffe (Haupt- oder Nebenhand).
+              Passend zur Waffenart: Klinge (Schwert, Axt, Dolch, Stangenwaffe)
+              = Wetzstein, stumpf (Streitkolben, Stab) = Gewichtsstein,
+              Faustwaffe = beides. Klick benutzt den besten Stein aus den
+              Taschen auf die Waffe. Ohne passenden Stein kein Button.
    pet      – Begleiter vorhanden / glücklich (Jäger, Hexenmeister)
    zaehler  – Anzahl eines Gegenstands in den Taschen (Seelensplitter)
    munition – angelegte Munition (Jäger)
@@ -43,6 +48,7 @@ local STUMM_NACH_LADEN = 3     -- Sekunden Ruhe nach Ladebildschirm
 local MELDUNGEN = {
   buff     = { bald = "%s läuft aus!",       fehlt = "%s fehlt!" },
   waffe    = { bald = "%s läuft aus!",       fehlt = "%s fehlt!" },
+  stein    = { bald = "%s läuft aus!",       fehlt = "%s fehlt!" },
   pet      = { bald = "%s ist unglücklich!", fehlt = "%s fehlt!" },
   zaehler  = { bald = "%s wird knapp!",      fehlt = "%s: keine mehr!" },
   munition = { bald = "%s wird knapp!",      fehlt = "%s: keine mehr!" },
@@ -69,6 +75,21 @@ local BEWEGUNG = {
   StrafeLeftStart = { "links", true },  StrafeLeftStop = { "links", false },
   StrafeRightStart = { "rechts", true }, StrafeRightStop = { "rechts", false },
 }
+
+-- Wetz- und Gewichtssteine (Classic), bester zuerst. Namen liefert das Spiel.
+local STEINE = {
+  scharf = { 12404, 7964, 2871, 2863, 2862 },  -- Verdichteter, Robuster, Schwerer, Grober, Rauer Wetzstein
+  stumpf = { 12643, 7965, 3241, 3240, 3239 },  -- Verdichteter, Robuster, Schwerer, Grober, Rauer Gewichtsstein
+}
+-- Waffen-Unterklasse (Item-Klasse 2) → welche Steine passen
+local WAFFENART = {
+  [0] = "scharf", [1] = "scharf", [6] = "scharf", [7] = "scharf", [8] = "scharf", [15] = "scharf",
+  [4] = "stumpf", [5] = "stumpf", [10] = "stumpf",
+  [13] = "beide",   -- Faustwaffen: im Client ungeprüft, daher beide Sorten
+}
+local WAFFENART_TEXT = { scharf = "Klinge – Wetzstein", stumpf = "stumpf – Gewichtsstein",
+                         beide = "Faustwaffe – Wetz- oder Gewichtsstein" }
+local HAND_PLATZ = { haupt = 16, neben = 17 }
 
 local function AlsListe(x)
   if type(x) == "table" then return x end
@@ -103,6 +124,30 @@ end
 local function Gegenstandsanzahl(id)
   if C_Item and C_Item.GetItemCount then return Sicher(C_Item.GetItemCount, id) end
   if GetItemCount then return Sicher(GetItemCount, id) end
+end
+
+-- Item-Klasse und -Unterklasse (ohne Server-Anfrage, wenn möglich)
+local function ItemKlasse(id)
+  local f = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  if f then
+    local ok, _, _, _, _, _, klasse, unterklasse = pcall(f, id)
+    if ok and klasse then return klasse, unterklasse end
+  end
+  f = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  if f then
+    local ok, name, _, _, _, _, _, _, _, _, _, _, klasse, unterklasse = pcall(f, id)
+    if ok and name then return klasse, unterklasse end
+  end
+end
+
+local function ItemName(id)
+  if C_Item and C_Item.GetItemNameByID then
+    local ok, n = pcall(C_Item.GetItemNameByID, id)
+    if ok and n then return n end
+  end
+  local f = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local n = f and Sicher(f, id)
+  return n or ("Gegenstand " .. id)
 end
 
 local function GegenstandsIcon(id)
@@ -173,7 +218,8 @@ ns:RegistriereModul({
     local eintraege = {}
     local rolle = ctx.rolle or "DD"   -- ohne Angabe in der Config: DD
     for _, e in ipairs(quelle) do
-      local rollePasst = (e.rollen == nil) or Enthaelt(e.rollen, rolle)
+      local klassePasst = (e.nurKlassen == nil) or Enthaelt(AlsListe(e.nurKlassen), ctx.klasse)
+      local rollePasst = klassePasst and ((e.rollen == nil) or Enthaelt(e.rollen, rolle))
       local specPasst  = (e.specs  == nil) or Enthaelt(e.specs,  ctx.spec)
       if rollePasst and specPasst and not Enthaelt(einst.aus, e.titel) then
         local art    = e.art or "buff"
@@ -188,6 +234,11 @@ ns:RegistriereModul({
           rechts     = AlsListe(e.rechts),
           zaehlt     = zaehlt,
           startDauer = e.dauer or (art == "waffe" and 300 or art == "proc" and 10 or 1800),
+          -- nur "stein": eigene Steinlisten möglich (steine = { scharf = {…}, stumpf = {…} })
+          steine     = (type(e.steine) == "table" and e.steine) or STEINE,
+          steinID    = nil,   -- gewählter Stein (Gegenstands-ID)
+          steinAnzahl = 0,
+          grund      = nil,   -- warum kein Button (für /ltm leiste)
           voelker    = e.voelker and Menge(AlsListe(e.voelker)) or nil,
           warnenAb   = e.warnenAb or einst.warnenAbSekunden,
           wann       = e.wann or einst.wann,
@@ -345,7 +396,7 @@ ns:RegistriereModul({
     local function Langsam()
       for _, e in ipairs(eintraege) do
         if e.sichtbar then
-          if e.art == "waffe" then LeseWaffe(e)
+          if e.art == "waffe" or e.art == "stein" then LeseWaffe(e)
           elseif e.art == "pet" then LesePet(e)
           elseif e.art == "zaehler" and e.item then e.wert = Gegenstandsanzahl(e.item) or e.wert
           elseif e.art == "munition" then LeseMunition(e)
@@ -473,6 +524,11 @@ ns:RegistriereModul({
         if e.bekannt then GameTooltip:AddLine("Linksklick: " .. e.bekannt, 1, 1, 1) end
         if e.bekanntRechts then GameTooltip:AddLine("Rechtsklick: " .. e.bekanntRechts, 1, 1, 1) end
         if e.wert then GameTooltip:AddLine(("Anzahl: %d (Minimum %d)"):format(e.wert, e.minimum), 1, 1, 1) end
+        if e.art == "stein" and e.steinID then
+          GameTooltip:AddLine(("%s: %d in den Taschen"):format(e.bekannt or "?", e.steinAnzahl or 0), 1, 1, 1)
+          GameTooltip:AddLine((e.hand == "neben" and "Wird auf die Nebenhand angewendet." or
+            "Wird auf die Haupthand angewendet."), 0.7, 0.7, 0.7)
+        end
         if e.art == "proc" then
           GameTooltip:AddLine("Leuchtet violett, sobald der Proc da ist.", 1, 1, 1)
           GameTooltip:AddLine(("Procs seit Login: %d"):format(e.anzahl), 1, 1, 1)
@@ -490,6 +546,27 @@ ns:RegistriereModul({
         local name, ic = ns.ZauberInfo(n)
         if name then return name, ic end
       end
+    end
+
+    -- Stein: Waffe in der Hand bestimmen, besten passenden Stein aus den Taschen
+    -- wählen. Liefert ID und Anzahl, sonst nil und den Grund.
+    local function WaehleStein(e)
+      local platz = HAND_PLATZ[e.hand] or 16
+      local waffe = GetInventoryItemID and Sicher(GetInventoryItemID, "player", platz)
+      if not waffe then return nil, 0, (e.hand == "neben" and "keine Waffe in der Nebenhand" or "keine Waffe angelegt") end
+      local klasse, unterklasse = ItemKlasse(waffe)
+      if klasse == nil then return nil, 0, "Waffe noch nicht geladen" end
+      if klasse ~= 2 then return nil, 0, "keine Waffe (z. B. Schild)" end
+      local art = WAFFENART[unterklasse or -1]
+      if not art then return nil, 0, "Waffenart ohne Stein (Fernkampf, Zauberstab …)" end
+      local listen = art == "beide" and { e.steine.scharf, e.steine.stumpf } or { e.steine[art] }
+      for _, liste in ipairs(listen) do
+        for _, id in ipairs(AlsListe(liste)) do
+          local n = Gegenstandsanzahl(id)
+          if n and n > 0 then return id, n, nil, art end
+        end
+      end
+      return nil, 0, ("kein passender Stein in den Taschen (%s)"):format(WAFFENART_TEXT[art]), art
     end
 
     -- Was ist sichtbar? Zauber belegen, Buttons anordnen.
@@ -515,7 +592,13 @@ ns:RegistriereModul({
           local _, volk = Sicher(UnitRace, "player")
           if type(volk) == "string" and not e.voelker[volk] then sichtbar = false end
         end
-        if e.art == "zaehler" then
+        if e.art == "stein" then
+          local id, n, grund = WaehleStein(e)
+          e.steinID, e.steinAnzahl, e.grund = id, n, grund
+          e.bekannt = id and ItemName(id) or nil
+          sichtbar = sichtbar and id ~= nil
+          iconID = id and GegenstandsIcon(id)
+        elseif e.art == "zaehler" then
           sichtbar = sichtbar and e.item ~= nil
           iconID = e.item and GegenstandsIcon(e.item)
         elseif e.art == "munition" then
@@ -527,8 +610,16 @@ ns:RegistriereModul({
         end
         e.sichtbar = sichtbar
 
-        e.btn:SetAttribute("type1", e.bekannt and "spell" or nil)
-        e.btn:SetAttribute("spell1", e.bekannt)
+        if e.art == "stein" then
+          -- Stein benutzen, dann die Waffe anklicken (wie das Makro /use … + /use 16)
+          e.btn:SetAttribute("type1", e.steinID and "macro" or nil)
+          e.btn:SetAttribute("macrotext1", e.steinID and
+            ("/use item:%d\n/use %d"):format(e.steinID, HAND_PLATZ[e.hand] or 16) or nil)
+          e.btn:SetAttribute("spell1", nil)
+        else
+          e.btn:SetAttribute("type1", e.bekannt and "spell" or nil)
+          e.btn:SetAttribute("spell1", e.bekannt)
+        end
         e.btn:SetAttribute("type2", e.bekanntRechts and "spell" or nil)
         e.btn:SetAttribute("spell2", e.bekanntRechts)
 
@@ -853,7 +944,7 @@ ns:RegistriereModul({
         if not e.procAktiv then return "aktiv", nil end
         local rest = e.ablauf and (e.ablauf - jetzt) or 0
         return "proc", rest > 0 and Zeitformat(rest) or "!"
-      elseif e.art == "buff" or e.art == "waffe" then
+      elseif e.art == "buff" or e.art == "waffe" or e.art == "stein" then
         local rest = e.ablauf and (e.ablauf - jetzt) or nil
         if rest and rest <= 0 then e.ablauf, e.dauer, rest = nil, nil, nil end
         if not rest then return "fehlt", "!" end
@@ -922,6 +1013,8 @@ ns:RegistriereModul({
     ev:RegisterEvent("SPELLS_CHANGED")
     ev:RegisterEvent("PLAYER_LEVEL_UP")
     ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+    ev:RegisterEvent("BAG_UPDATE_DELAYED")           -- Steine gekauft/verbraucht
+    ev:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
     -- Leuchten-Ereignisse gibt es nicht in jedem Client: geschützt anmelden
     for _, name in ipairs({ "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE",
                             "SPELL_ACTIVATION_OVERLAY_SHOW", "SPELL_ACTIVATION_OVERLAY_HIDE" }) do
@@ -1003,7 +1096,12 @@ ns:RegistriereModul({
         AlleSweeps()
       elseif ereignis == "SPELLS_CHANGED" or ereignis == "PLAYER_LEVEL_UP"
           or ereignis == "PLAYER_EQUIPMENT_CHANGED" then
-        Anordnen()
+        Anordnen(); Langsam()
+      elseif ereignis == "BAG_UPDATE_DELAYED" or ereignis == "UNIT_INVENTORY_CHANGED" then
+        -- nur relevant, wenn es Stein-Einträge gibt (Anordnen ist im Kampf gesperrt)
+        for _, e in ipairs(eintraege) do
+          if e.art == "stein" then Anordnen(); Langsam(); AlleSweeps() break end
+        end
       elseif ereignis == "PLAYER_ENTERING_WORLD" then
         imKampf = InCombatLockdown()
         stummBis = GetTime() + STUMM_NACH_LADEN
@@ -1018,7 +1116,9 @@ ns:RegistriereModul({
       local jetzt = GetTime()
       for _, e in ipairs(eintraege) do
         local status
-        if not e.sichtbar then
+        if not e.sichtbar and e.art == "stein" then
+          status = "|cff999999ausgeblendet:|r " .. (e.grund or "?")
+        elseif not e.sichtbar then
           if e.art == "zaehler" or e.art == "munition" or (UnitLevel and UnitLevel("player") < e.abStufe) then
             status = "|cff999999ausgeblendet|r"
           else
@@ -1060,6 +1160,9 @@ ns:RegistriereModul({
             .. " – Erkennungen seit Login: " .. (#treffer > 0 and table.concat(treffer, ", ") or "keine")
         elseif e.art == "pet" then
           status = ({ da = "da", weg = "|cffff5555fehlt|r", ungluecklich = "|cffffcc00unglücklich|r" })[e.petStatus or ""] or "?"
+        elseif e.art == "stein" then
+          status = (e.ablauf and ("aktiv, noch %s"):format(Zeitformat(e.ablauf - jetzt)) or "|cffff5555fehlt|r")
+            .. (" – Klick: %s (%d in den Taschen)"):format(e.bekannt or "?", e.steinAnzahl or 0)
         elseif e.ablauf == DAUERHAFT then
           status = "aktiv (dauerhaft)"
         elseif e.ablauf then
@@ -1076,7 +1179,7 @@ ns:RegistriereModul({
       for _, e in ipairs(eintraege) do
         if e.art == "proc" then e.testBis = GetTime() + e.startDauer end
         if e.art == "befreien" then e.testBis = GetTime() + 8; e.gewirkt, e.cdBis = nil, nil end
-        if e.art == "buff" or e.art == "waffe" then
+        if e.art == "buff" or e.art == "waffe" or e.art == "stein" then
           e.ablauf, e.dauer = GetTime() + 5, 5
           SetzeSweep(e)
         end
