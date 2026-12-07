@@ -33,7 +33,7 @@ Dauer: etwa 5 Minuten mit einem menschlichen Charakter, dazu nebenbei beim norma
 | bei Betäubung auf den Button klicken | Betäubung weg, Button blass mit Abklingzeit (ca. 3 min) |
 | Wurzeln, Verlangsamung oder Furcht | **kein** Leuchten (Überlebenswille hilft dagegen nicht) |
 
-Tipp: Betäubungen gibt es z. B. bei Mobs mit Schildhieb/Kopfstoß oder im Duell gegen Julia (Paladin: Hammer der Gerechtigkeit, Schurke: Fieser Trick/Nierenhieb).
+Tipp: Betäubungen gibt es z. B. bei Mobs mit Schildhieb/Kopfstoß oder im Duell (Paladin: Hammer der Gerechtigkeit, Schurke: Fieser Trick/Nierenhieb).
 
 ## Was ich zurück brauche
 - ob der Button überhaupt erscheint (wenn nicht: wie heißt die Fähigkeit im Zauberbuch genau?)
