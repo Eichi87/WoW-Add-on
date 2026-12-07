@@ -21,6 +21,7 @@ echo "== Hexenmeister: Schattentrance"; lua5.1 tests/szenario.lua hexer "$T/dani
 echo "== Paladin: Siegel"; lua5.1 tests/szenario.lua paladin "$T/daniel"
 echo "== Paladin: Läutern"; lua5.1 tests/szenario.lua laeutern "$T/daniel"
 echo "== Gnom: Entfesselungskünstler"; lua5.1 tests/szenario.lua gnom "$T/daniel"
+echo "== Mensch: Überlebenswille"; lua5.1 tests/szenario.lua mensch "$T/daniel"
 echo "== Kein Gnom: kein Knopf"; lua5.1 tests/szenario.lua keingnom "$T/daniel"
 echo "== Krieger: Wetz- und Gewichtssteine"; lua5.1 tests/szenario.lua steine "$T/daniel"
 echo "== Hexenmeister: keine Steine"; lua5.1 tests/szenario.lua steinehexer "$T/daniel"

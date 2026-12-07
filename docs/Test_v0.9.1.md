@@ -1,42 +1,42 @@
-# Leuchtturm v0.9.1 – Testanleitung (Wetz- und Gewichtssteine)
+# Leuchtturm v0.9.1 – Testanleitung (Überlebenswille beim Menschen)
 
-Dauer: etwa 10 Minuten mit Guile (oder einem anderen Krieger, Schurken oder Paladin).
-Vorher ein paar Steine in die Taschen legen: Rauer/Grober Wetzstein für Schwert, Axt, Dolch,
-Rauer/Grober Gewichtsstein für Streitkolben oder Stab (Schmiedekunst oder Händler).
+Dauer: etwa 5 Minuten mit einem menschlichen Charakter, dazu nebenbei beim normalen Spielen.
 
 ## Installieren
 1. WoW beenden (oder ausloggen).
-2. Deine eigene `Leuchtturm\Config.lua` an einen sicheren Ort kopieren (z. B. Desktop).
+2. Deine eigene `Leuchtturm\Config.lua` vorher an einen sicheren Ort kopieren (z. B. Desktop).
 3. In `World of Warcraft\_forever_\Interface\AddOns\` den alten Ordner `Leuchtturm` löschen
-   (`Leuchtturm_Sync` stehen lassen) und den Ordner `Leuchtturm` aus der ZIP dorthin kopieren.
-4. Deine gesicherte `Config.lua` zurück in den Ordner `Leuchtturm` kopieren (die aus der ZIP überschreiben).
-5. In deiner `Config.lua` den Block `alle = {` suchen (dort steht schon Entfesselungskünstler) und
-   **vor** der schließenden Zeile `},` dieses Stück einfügen:
+   (`Leuchtturm_Sync` daneben stehen lassen) und den Ordner `Leuchtturm` aus der ZIP dorthin kopieren.
+4. Deine gesicherte `Config.lua` zurück in den Ordner `Leuchtturm` kopieren (die aus der ZIP überschreiben),
+   damit deine Charaktere erhalten bleiben.
+5. In deiner `Config.lua` den Block `alle = {` suchen. Direkt **nach** dem Eintrag „Entfesselungskünstler“
+   (endet mit `"Gedankenschinden" } },`) und **vor** der schließenden Zeile `},` diesen Eintrag einfügen.
+   Speichern, mit einem Menschen einloggen.
 
 ```lua
-        { art = "stein", titel = "Stein (Haupthand)", hand = "haupt",
-          nurKlassen = { "WARRIOR", "ROGUE", "PALADIN" },
-          dauer = 1800, warnenAb = 60, wann = "immer" },
-        { art = "stein", titel = "Stein (Nebenhand)", hand = "neben",
-          nurKlassen = { "WARRIOR", "ROGUE" },
-          dauer = 1800, warnenAb = 60, wann = "immer" },
+        -- Mensch: leuchtet türkis, wenn du betäubt bist und Überlebenswille
+        -- bereit ist (hebt in Forever nur Betäubungen auf, 3 min Abklingzeit).
+        { art = "befreien", titel = "Überlebenswille",
+          zauber = { "Überlebenswille", "Will to Survive", "Jeder für sich", "Every Man for Himself" },
+          voelker = { "Human" }, gegen = { "STUN" }, abklingzeit = 180,
+          debuffs = { "Hammer der Gerechtigkeit", "Nierenhieb", "Fieser Trick", "Erschütternder Schlag",
+                      "Hieb", "Anspringen", "Kriegsdonner", "Betäubung", "Betäubt" } },
 ```
-
-6. Speichern, mit Guile einloggen.
 
 ## Testen
 | Schritt | Erwartung |
 |---|---|
-| Leiste ansehen (Steine in der Tasche, nichts auf der Waffe) | neuer Button mit dem Stein-Symbol, rot, einmal Ton und „Stein (Haupthand) fehlt!“ |
-| Maus auf den Button | Tooltip nennt den Stein und wie viele du hast, z. B. „Grober Wetzstein: 3 in den Taschen“ |
-| Linksklick | der Stein wird auf die Haupthand-Waffe angewendet (kurze Zauberzeit), danach wird der Button blass |
-| `/ltm leiste` | „Stein (Haupthand): aktiv, noch 30m – Klick: …“ und bei der Nebenhand der Grund, warum sie fehlt |
-| Waffe tauschen (Schwert ↔ Streitkolben) | Button wechselt zwischen Wetz- und Gewichtsstein; ohne passenden Stein verschwindet er |
-| zwei Waffen (falls Guile beidhändig kann) | zweiter Button für die Nebenhand, Klick wirkt auf die Nebenhand |
-| `/ltm test` | Button wird 5 s gelb, dann rot |
+| Leiste ansehen | neuer blasser Button mit dem Symbol von Überlebenswille (nur bei Menschen) |
+| `/ltm leiste` | Zeile „Überlebenswille: frei, bereit …“ mit den Wegen Kontrollverlust, Debuffs, Steuerung |
+| `/ltm test` | Button leuchtet 8 s türkis, Glocke und Text in der Bildschirmmitte |
+| `/ltm fessel` (Protokoll an), dann normal spielen | wirst du **betäubt**, leuchtet der Button türkis, Glocke, „Betäubung: Überlebenswille – klicken!“ |
+| bei Betäubung auf den Button klicken | Betäubung weg, Button blass mit Abklingzeit (ca. 3 min) |
+| Wurzeln, Verlangsamung oder Furcht | **kein** Leuchten (Überlebenswille hilft dagegen nicht) |
+
+Tipp: Betäubungen gibt es z. B. bei Mobs mit Schildhieb/Kopfstoß oder im Duell (Paladin: Hammer der Gerechtigkeit, Schurke: Fieser Trick/Nierenhieb).
 
 ## Was ich zurück brauche
-- ob der Klick den Stein wirklich auf die Waffe legt (oder nur den Stein „in die Hand“ nimmt bzw. eine Fehlermeldung kommt – dann den Text)
-- falls eine Frage „Verzauberung ersetzen?“ kommt: ob das stört
-- bei einer Faustwaffe: welcher Stein passt (das Spiel sagt es beim Benutzen)
+- ob der Button überhaupt erscheint (wenn nicht: wie heißt die Fähigkeit im Zauberbuch genau?)
+- bei Betäubung: die Chat-Zeile „Betäubung erkannt über …“ (Screenshot reicht)
+- Fehlalarme: leuchtet er bei etwas, das keine Betäubung war (Furcht, Kopfnuss, Verwandlung, Reittier …)?
 - jede rote Lua-Fehlermeldung
