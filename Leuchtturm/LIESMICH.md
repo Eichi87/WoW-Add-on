@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.9.0)
+# Leuchtturm – Addon für WoW: Forever (v0.9.1)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -73,6 +73,15 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
   Spielfilter „nur entfernbare Debuffs" (reicht auch im Kampf, solange das Spiel verrät, dass es einen
   gibt) und außerhalb der Kampfsperre zusätzlich über den Debuff-Typ. `/ltm leiste` zeigt, was lesbar war.
   Nur auf dich achten: beim Eintrag `gruppe = false` setzen.
+- **Wetz- und Gewichtssteine** (seit v0.9.1, Krieger, Schurke, Paladin). Je ein Button für Haupt-
+  und Nebenhand, passend zur Waffe: Schwert, Axt, Dolch, Stangenwaffe → **Wetzstein**; Streitkolben,
+  Stab → **Gewichtsstein**; Faustwaffe → beides. Der Button erscheint nur, wenn ein passender Stein in
+  den Taschen ist (Nebenhand nur mit Waffe dort, nicht beim Schild). Linksklick benutzt den besten
+  vorhandenen Stein (Verdichteter → Robuster → Schwerer → Grober → Rauer) auf die Waffe. Rot = kein
+  Stein auf der Waffe, gelb = läuft in der letzten Minute aus. Auch Gift oder Öl auf der Waffe zählt
+  als „drauf". Der Tooltip nennt Stein und Anzahl, `/ltm leiste` auch, warum ein Button fehlt.
+  Elementar-Wetzstein usw. bewusst nicht in der Liste (eigene Liste mit `steine = { scharf = {…},
+  stumpf = {…} }` möglich, Gegenstands-IDs, bester zuerst).
 - **Hexenmeister: Schattentrance** (seit v0.6). Procct „Einbruch der Nacht", leuchtet der
   Schattenblitz-Button **violett** und pulsiert, die Restsekunden laufen herunter, dazu ein
   Weckerton und in der Bildschirmmitte „Schattentrance! Schattenblitz ist sofort". Linksklick
