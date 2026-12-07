@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.7.1)
+# Leuchtturm – Addon für WoW: Forever (v0.8.0)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -57,6 +57,14 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
 - **Begleiter** (Hexenmeister-Dämon, Jäger-Tier): Der Button wirkt nur, wenn du klickst. Beim Hexenmeister
   beschwört Linksklick den Dämon, den du zuletzt selbst beschworen hast (je Charakter gemerkt). Bevor du
   einen beschworen hast, nimmt er den ersten bekannten aus der Liste in `Config.lua` (Leerwandler, Wichtel, …).
+- **Paladin: Siegel** (seit v0.8). Eigener Button für das Siegel (Rechtschaffenheit, Befehl,
+  Kreuzfahrer, Weisheit, Licht, Gerechtigkeit – jedes zählt). Ein Siegel hält 30 s, Richturteil
+  verbraucht es. Gewarnt wird nur **im Kampf**: Fehlt das Siegel, leuchtet der Button sofort rot,
+  Ton und „Siegel fehlt!" kommen aber erst, wenn 5 s lang keins aktiv ist – das übliche
+  Siegel → Richturteil → Siegel piept also nicht jedes Mal. Linksklick wirkt das Siegel, das du
+  zuletzt selbst gewirkt hast (je Charakter gemerkt), vorher Siegel der Rechtschaffenheit.
+  Auch der Aura-Button merkt sich jetzt die zuletzt gewirkte Aura (inkl. Widerstandsauren).
+  Wer lieber sofort einen Ton will: in `Config.lua` beim Siegel `lautNach = 0` setzen.
 - **Hexenmeister: Schattentrance** (seit v0.6). Procct „Einbruch der Nacht", leuchtet der
   Schattenblitz-Button **violett** und pulsiert, die Restsekunden laufen herunter, dazu ein
   Weckerton und in der Bildschirmmitte „Schattentrance! Schattenblitz ist sofort". Linksklick

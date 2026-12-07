@@ -18,6 +18,7 @@ syncthing() { # $1 von, $2 nach
 }
 echo "== Befunde aus dem ersten Ingame-Test"; lua5.1 tests/szenario.lua befunde "$T/daniel"
 echo "== Hexenmeister: Schattentrance"; lua5.1 tests/szenario.lua hexer "$T/daniel"
+echo "== Paladin: Siegel"; lua5.1 tests/szenario.lua paladin "$T/daniel"
 echo "== Gnom: Entfesselungskünstler"; lua5.1 tests/szenario.lua gnom "$T/daniel"
 echo "== Kein Gnom: kein Knopf"; lua5.1 tests/szenario.lua keingnom "$T/daniel"
 echo "== Ausgeschlossener Charakter"; lua5.1 tests/szenario.lua ausgeschlossen "$T/daniel"

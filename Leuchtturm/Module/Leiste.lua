@@ -11,7 +11,9 @@
   oder Shift + Rechtsklick ziehen. Nicht im Kampf; je Charakter gespeichert.
 
   Arten (Feld "art" in der Config):
-   buff     – Buff auf dir (Standard)
+   buff     – Buff auf dir (Standard). Mit merken = true wirkt der Klick den
+              zuletzt selbst gewirkten Zauber (Paladin: Siegel, Aura);
+              verbrauchtDurch = Zauber, der den Buff wegnimmt (Richturteil).
    waffe    – Waffenverzauberung (Schamane)
    pet      – Begleiter vorhanden / glücklich (Jäger, Hexenmeister)
    zaehler  – Anzahl eines Gegenstands in den Taschen (Seelensplitter)
@@ -194,6 +196,11 @@ ns:RegistriereModul({
           minimum    = e.minimum or 1,
           hand       = e.hand or "haupt",
           meldung    = MELDUNGEN[art] or MELDUNGEN.buff,
+          merken     = e.merken == true,            -- Linksklick = zuletzt selbst gewirkter Zauber
+          verbraucht = Menge(AlsListe(e.verbrauchtDurch)), -- dieser Zauber nimmt den Buff weg
+          lautNach   = e.lautNach or 0,             -- Ton/Text erst nach so vielen Sekunden
+          zustandSeit = 0,
+          gewarnt    = true,
           ablauf     = nil,   -- buff/waffe: GetTime() des Auslaufens; DAUERHAFT; nil = fehlt
           dauer      = nil,
           wert       = nil,   -- zaehler/munition: Anzahl
@@ -493,8 +500,9 @@ ns:RegistriereModul({
       local x = 0
       for _, e in ipairs(eintraege) do
         local iconID
-        -- Begleiter: der zuletzt selbst beschworene kommt zuerst, sonst Config-Reihenfolge
-        local letzter = e.art == "pet" and db.letzter[e.titel]
+        -- Begleiter (und Einträge mit merken = true, z. B. Siegel): der zuletzt
+        -- selbst gewirkte kommt zuerst, sonst Config-Reihenfolge
+        local letzter = (e.art == "pet" or e.merken) and db.letzter[e.titel]
         if letzter and Enthaelt(e.zauber, letzter) and ns.ZauberInfo(letzter) then
           e.bekannt, iconID = ns.ZauberInfo(letzter)
         else
@@ -580,7 +588,14 @@ ns:RegistriereModul({
         e.text:SetText(text or "")
       end
 
+      -- Ton und Bildschirmtext einmal je Zustand; mit lautNach erst, wenn der
+      -- Zustand so lange anhält (Siegel: kurz fehlen gehört zur Rotation)
+      local jetzt = GetTime()
       if neu ~= e.zustand then
+        e.zustand, e.zustandSeit, e.gewarnt = neu, jetzt, false
+      end
+      if not e.gewarnt and jetzt - e.zustandSeit >= e.lautNach then
+        e.gewarnt = true
         if neu == "bald"  then Warnen(e.meldung.bald:format(e.titel)) end
         if neu == "fehlt" then Warnen(e.meldung.fehlt:format(e.titel)) end
         if neu == "proc" then
@@ -596,7 +611,6 @@ ns:RegistriereModul({
           -- eigener Ton (Bereitschaftscheck-Glocke), damit er nicht mit Procs verwechselt wird
           Warnen(text, e.procTon or SOUNDKIT.READY_CHECK or 8960)
         end
-        e.zustand = neu
       end
     end
 
@@ -864,6 +878,7 @@ ns:RegistriereModul({
     end
 
     local warten, wartenLangsam = 0, 0
+    local nachlesenAb = nil   -- nach "verbraucht": echten Stand kurz darauf nachlesen
     local uhr = CreateFrame("Frame")
     uhr:SetScript("OnUpdate", function(_, vergangen)
       warten = warten - vergangen
@@ -875,6 +890,7 @@ ns:RegistriereModul({
       if jetzt < stummBis then return end      -- Daten nach Ladebildschirm abwarten
       if testBis and jetzt > testBis then testBis = nil; AktualisiereBuffs(); Langsam(); AlleSweeps() end
       if wartenLangsam <= 0 then wartenLangsam = TAKT_LANGSAM; Langsam() end
+      if nachlesenAb and jetzt >= nachlesenAb then nachlesenAb = nil; AktualisiereBuffs(); AlleSweeps() end
 
       local wirkbar = KannWirken()
       for _, e in ipairs(eintraege) do
@@ -948,6 +964,17 @@ ns:RegistriereModul({
           if e.art == "pet" and e.zaehlt[name] and db.letzter[e.titel] ~= name then
             db.letzter[e.titel] = name
             Anordnen()
+          end
+          -- Siegel o. Ä. gewirkt: dieses künftig auf Linksklick
+          if e.merken and e.art ~= "pet" and Enthaelt(e.zauber, name) and db.letzter[e.titel] ~= name then
+            db.letzter[e.titel] = name
+            Anordnen()
+          end
+          -- Richturteil verbraucht das Siegel: fehlt ab sofort (lesbar? dann gleich nachprüfen)
+          if e.art == "buff" and e.verbraucht[name] and not e.zaehlt[name] then
+            e.ablauf, e.dauer = nil, nil
+            SetzeSweep(e)
+            nachlesenAb = GetTime() + 0.5
           end
         end
         for _, e in ipairs(eintraege) do
