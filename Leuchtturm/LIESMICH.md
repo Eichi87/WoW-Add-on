@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.8.0)
+# Leuchtturm – Addon für WoW: Forever (v0.9.0)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -30,8 +30,8 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
 |------------------|-------------------------------------------------------------------|
 | `/ltm`           | erkannter Charakter, Klasse, Rolle, Spec, aktive Module, Befehle  |
 | `/ltm leiste`    | alle Einträge der Leiste und Status (zeigt auch falsche Namen)    |
-| `/ltm test`      | Warnungen der Leiste durchspielen (Procs leuchten 10 s, Entfesselungskünstler 8 s) |
-| `/ltm fessel`    | Protokoll an/aus: jede Erkennung von Wurzeln/Verlangsamung erscheint im Chat |
+| `/ltm test`      | Warnungen der Leiste durchspielen (Procs leuchten 10 s, Entfesselungskünstler/Überlebenswille 8 s) |
+| `/ltm fessel`    | Protokoll an/aus: jede Erkennung von Wurzeln/Verlangsamung/Betäubung erscheint im Chat |
 | `/ltm verschieben` | Leiste entsperren: ziehen = verschieben, Mausrad = Größe; nochmal eingeben = fertig |
 | `/ltm groesse 80` | Größe der Leiste in Prozent (50–250)                            |
 | `/ltm reset`     | Leiste zurück in die Bildschirmmitte, Größe 100 %                 |
@@ -81,6 +81,13 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
   Netz, Kniesehne …, nur außerhalb der Kampfsperre) und „Bewegungstaste gedrückt, aber du bewegst dich
   nicht" (nicht bei Betäubung/Furcht, soweit das Spiel das verrät). `/ltm leiste` zeigt, welche Wege
   funktionieren und wie oft jeder gegriffen hat; `/ltm fessel` schreibt jede Erkennung in den Chat.
+- **Mensch: Überlebenswille** (seit v0.9, für jede Klasse). Bist du **betäubt** und ist die
+  Volksfähigkeit bereit, leuchtet ihr Button türkis, dazu dieselbe Glocke und „Betäubung: Überlebenswille –
+  klicken!". In Forever hebt Überlebenswille nur Betäubungen auf (3 min Abklingzeit), deshalb meldet
+  der Button weder Wurzeln noch Verlangsamung, Furcht oder Verwandlung. Erkannt wird über die
+  Kontrollverlust-Meldung des Spiels (Art Betäubung), bekannte Debuff-Namen (Hammer der Gerechtigkeit,
+  Nierenhieb, Fieser Trick …, nur außerhalb der Kampfsperre) und, falls das Spiel die Art sperrt,
+  „keine Kontrolle über die Figur und Stillstand“. Andere Völker sehen den Button nicht.
 
 ## Hinweissystem
 **Was gespeichert wird** (bei Login, Logout, jedem Ausrüstungswechsel, Stufen- und Skill-Änderung):

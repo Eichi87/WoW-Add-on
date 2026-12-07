@@ -20,6 +20,7 @@ echo "== Befunde aus dem ersten Ingame-Test"; lua5.1 tests/szenario.lua befunde 
 echo "== Hexenmeister: Schattentrance"; lua5.1 tests/szenario.lua hexer "$T/daniel"
 echo "== Paladin: Siegel"; lua5.1 tests/szenario.lua paladin "$T/daniel"
 echo "== Gnom: Entfesselungskünstler"; lua5.1 tests/szenario.lua gnom "$T/daniel"
+echo "== Mensch: Überlebenswille"; lua5.1 tests/szenario.lua mensch "$T/daniel"
 echo "== Kein Gnom: kein Knopf"; lua5.1 tests/szenario.lua keingnom "$T/daniel"
 echo "== Ausgeschlossener Charakter"; lua5.1 tests/szenario.lua ausgeschlossen "$T/daniel"
 echo "== Julia spielt, loggt aus"; lua5.1 tests/szenario.lua julia1 "$T/julia"

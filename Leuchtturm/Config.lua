@@ -28,8 +28,8 @@
                   "pet" (Begleiter), "zaehler" (Gegenstand in Taschen),
                   "munition" (angelegte Munition),
                   "proc" (kurzer Proc, z. B. Schattentrance – leuchtet violett),
-                  "befreien" (Volksfähigkeit gegen Wurzeln/Verlangsamung,
-                  z. B. Entfesselungskünstler – leuchtet türkis)
+                  "befreien" (Volksfähigkeit gegen Kontrollverlust, z. B.
+                  Entfesselungskünstler, Überlebenswille – leuchtet türkis)
      titel      : Anzeigename
      zauber     : Zaubername wie im Zauberbuch (deutscher Client!) oder
                   eine Liste – dann zählt jeder davon, gewirkt wird der
@@ -61,6 +61,9 @@
      voelker    : optional, z. B. { "Gnome" } – nur bei diesem Volk (englischer
                   Volksname des Spiels: Human, Dwarf, NightElf, Gnome, Orc, ...)
      abklingzeit: nur "befreien": Startwert in Sekunden (lernt das Addon selbst)
+     gegen      : nur "befreien": Arten des Kontrollverlusts, gegen die die
+                  Fähigkeit hilft: "ROOT" (Wurzeln), "SNARE" (Verlangsamung),
+                  "STUN" (Betäubung). Ohne Angabe: { "ROOT", "SNARE" }
      debuffs    : nur "befreien": Debuff-Namen, die als Fessel zählen
                   (zusätzlicher Erkennungsweg, solange Auren lesbar sind)
 
@@ -123,6 +126,13 @@ Leuchtturm_Config = {
           debuffs = { "Frostnova", "Wucherwurzeln", "Netz", "Kniesehne", "Zurechtstutzen",
                       "Frostblitz", "Kältekegel", "Frostschock", "Erdbindung", "Benommen",
                       "Erschütternder Schuss", "Verkrüppelndes Gift", "Gedankenschinden" } },
+        -- Mensch: leuchtet türkis, wenn du betäubt bist und Überlebenswille
+        -- bereit ist (hebt in Forever nur Betäubungen auf, 3 min Abklingzeit).
+        { art = "befreien", titel = "Überlebenswille",
+          zauber = { "Überlebenswille", "Will to Survive", "Jeder für sich", "Every Man for Himself" },
+          voelker = { "Human" }, gegen = { "STUN" }, abklingzeit = 180,
+          debuffs = { "Hammer der Gerechtigkeit", "Nierenhieb", "Fieser Trick", "Erschütternder Schlag",
+                      "Hieb", "Anspringen", "Kriegsdonner", "Betäubung", "Betäubt" } },
       },
 
       klassen = {

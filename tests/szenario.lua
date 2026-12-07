@@ -589,6 +589,115 @@ if rolle == "gnom" then
 end
 
 -- ============================================================================
+-- Mensch: Überlebenswille bei Betäubung (Wunsch 07.12.2026)
+if rolle == "mensch" then
+  M.spieler = { name = "Guile", realm = "Forever", klasse = "WARRIOR", stufe = 20, sex = 2 }
+  UnitRace = function() return "Mensch", "Human" end
+  local alt = C_Spell.GetSpellInfo
+  C_Spell.GetSpellInfo = function(n)
+    if n == "Überlebenswille" or n == 1259718 then return { name = "Überlebenswille", iconID = 136129, spellID = 1259718, castTime = 0 } end
+    if n == "Entfesselungskünstler" then return { name = n, iconID = 1, spellID = 20589 } end
+    return alt(n)
+  end
+  local altName = C_Spell.GetSpellName
+  C_Spell.GetSpellName = function(id) if id == 1259718 then return "Überlebenswille" end return altName and altName(id) end
+  local tempo, lauf = 7, 7
+  GetUnitSpeed = function() return tempo, lauf, 7, 4.7 end
+  local loc, locGesperrt = {}, false
+  C_LossOfControl = {
+    GetActiveLossOfControlDataCount = function() return #loc end,
+    GetActiveLossOfControlData = function(i) return { locType = loc[i] } end,
+  }
+  issecretvalue = function(v) return locGesperrt and (v == "ROOT" or v == "STUN" or v == "FEAR") end
+  local voll = true
+  HasFullControl = function() return voll end
+  local debuffs, gesperrt = {}, false
+  C_UnitAuras.GetAuraDataByIndex = function(_, i, filter)
+    if filter == "HARMFUL" and debuffs[i] then return { name = debuffs[i] } end
+  end
+  C_Secrets = { ShouldAurasBeSecret = function() return gesperrt end }
+  local cd = nil
+  C_Spell.GetSpellCooldown = function() if cd == "gesperrt" then return nil end return cd or { startTime = 0, duration = 0 } end
+  local haken = {}
+  hooksecurefunc = function(name, f) haken[name] = f end
+  for _, n in ipairs({ "MoveForwardStart", "MoveForwardStop", "MoveBackwardStart", "MoveBackwardStop",
+                       "StrafeLeftStart", "StrafeLeftStop", "StrafeRightStart", "StrafeRightStop" }) do
+    _G[n] = function() end
+  end
+  local toene, texte = {}, {}
+  PlaySound = function(id) toene[#toene + 1] = id end
+  RaidNotice_AddMessage = function(_, t) texte[#texte + 1] = t end
+  M.LadeAddon(addon)
+  Login(); Ausgabe()
+  local uhr
+  for _, f in ipairs(M.alleFrames) do if f.scripts.OnUpdate then uhr = f end end
+  local function Tick(sek) M.Zeitsprung(sek or 0.2); uhr.scripts.OnUpdate(uhr, sek or 0.2) end
+  local knopf, gnom
+  for _, f in ipairs(M.alleFrames) do
+    local a = rawget(f, "attr")
+    if a and a.spell1 == "Überlebenswille" then knopf = f end
+    if a and a.spell1 == "Entfesselungskünstler" then gnom = f end
+  end
+  Pruefe(knopf ~= nil and knopf.shown, "Mensch: Knopf Überlebenswille")
+  Pruefe(gnom == nil or not gnom.shown, "Mensch: kein Entfesselungskünstler")
+  Pruefe(knopf and knopf.attr.unit == "player" and knopf.attr.type1 == "spell", "Klick wirkt Überlebenswille")
+  local function Meldungen() return table.concat(texte, " ") end
+  Tick(4)
+  local t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "Überlebenswille: frei, bereit"), "/ltm leiste: frei und bereit")
+  Pruefe(Enthaelt(t, "Steuerung lesbar") and not Enthaelt(t, "Tastendruck"), "Diagnose zeigt Weg Steuerung, nicht Tastendruck")
+  Befehl("fessel")
+
+  -- 1) Wurzeln und Verlangsamung zählen nicht
+  M.kampf = true; M.Feuer("PLAYER_REGEN_DISABLED"); gesperrt = true
+  loc = { "ROOT" }; haken.MoveForwardStart(); tempo = 0; Tick(); Tick(0.5)
+  lauf = 3.5; Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Überlebenswille: frei"), "Wurzeln/Verlangsamung: kein Alarm")
+  haken.MoveForwardStop(); loc = {}; tempo, lauf = 7, 7; Tick()
+
+  -- 2) Betäubung über Kontrollverlust
+  loc = { "STUN" }; voll = false; tempo = 0; M.Feuer("LOSS_OF_CONTROL_ADDED"); Tick()
+  t = Ausgabe()
+  Pruefe(Enthaelt(Meldungen(), "Betäubung: Überlebenswille – klicken!"), "Betäubung: Bildschirmtext")
+  Pruefe(Enthaelt(t, "Betäubung erkannt über Kontrollverlust (STUN)"), "Protokoll nennt Kontrollverlust")
+  Pruefe(toene[#toene] == 8960, "Betäubung: Bereitschaftscheck-Ton")
+  loc = {}; voll = true; tempo = 7; Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Überlebenswille: frei"), "Betäubung vorbei: frei")
+  loc = { "STUN_MECHANIC" }; Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "erkannt über Kontrollverlust"), "STUN_MECHANIC zählt auch")
+  loc = {}; Tick()
+
+  -- 3) Furcht (lesbar): kein Alarm, auch ohne Kontrolle
+  loc = { "FEAR" }; voll = false; tempo = 0; Tick(); Tick(0.5)
+  Pruefe(Enthaelt(Befehl("leiste"), "Überlebenswille: frei"), "Furcht: kein Alarm")
+  loc = {}; voll = true; tempo = 7; Tick()
+
+  -- 4) Kontrollverlust gesperrt: Weg Steuerung
+  locGesperrt = true; loc = { "STUN" }; voll = false; tempo = 0; Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Überlebenswille: frei"), "Steuerung: wartet kurz (kein Fehlalarm beim Ruckeln)")
+  Tick(0.4)
+  t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "Betäubung") and Enthaelt(t, "erkannt über Steuerung"), "Betäubung über Steuerung erkannt")
+  -- 5) Klick: Abklingzeit 3 min geschätzt
+  cd = "gesperrt"
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "z", 1259718); loc = {}; voll = true; tempo = 7; Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Abklingzeit noch 3m (geschätzt)"), "nach dem Wirken: Abklingzeit 180 s geschätzt")
+  local vorher = #texte
+  loc = { "STUN" }; voll = false; tempo = 0; Tick(); Tick(0.5)
+  Pruefe(#texte == vorher, "betäubt, aber Abklingzeit: keine Meldung")
+  loc = {}; voll = true; tempo = 7; locGesperrt = false; Tick(181); Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "frei, bereit"), "Abklingzeit abgelaufen: bereit")
+
+  -- 6) außerhalb der Sperre: Debuff nach Namen
+  M.kampf = false; M.Feuer("PLAYER_REGEN_ENABLED"); gesperrt = false
+  debuffs = { "Hammer der Gerechtigkeit" }; Tick()
+  t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "Betäubung") and Enthaelt(t, "erkannt über Debuff"), "Debuff Hammer der Gerechtigkeit erkannt")
+  debuffs = {}; Tick()
+  Befehl("fessel")
+end
+
+-- ============================================================================
 -- Kein Gnom: kein Knopf, obwohl der Eintrag für alle Klassen gilt
 if rolle == "keingnom" then
   M.spieler = { name = "Guile", realm = "Forever", klasse = "WARRIOR", stufe = 20, sex = 2 }
