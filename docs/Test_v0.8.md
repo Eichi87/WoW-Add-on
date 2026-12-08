@@ -15,7 +15,8 @@ Dauer: etwa 10 Minuten mit einem Paladin.
 ```lua
           { titel = "Siegel",
             zauber = { "Siegel der Rechtschaffenheit", "Siegel des Befehls", "Siegel des Kreuzfahrers",
-                       "Siegel der Weisheit", "Siegel des Lichts", "Siegel der Gerechtigkeit" },
+                       "Siegel der Weisheit", "Siegel des Lichts", "Siegel der Gerechtigkeit",
+                       "Siegel des Furors" },
             dauer = 30, warnenAb = 5, wann = "kampf", lautNach = 5, merken = true,
             verbrauchtDurch = { "Richturteil", "Judgement" } },
 ```
