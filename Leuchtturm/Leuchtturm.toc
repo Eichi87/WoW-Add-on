@@ -2,7 +2,7 @@
 ## Title: Leuchtturm
 ## Notes: Klassen-Helfer und Hinweissystem für Daniel und Julia (WoW: Forever)
 ## Author: Daniel Eichberger
-## Version: 0.9.4
+## Version: 0.9.5
 ## SavedVariables: LeuchtturmDB
 ## SavedVariablesPerCharacter: LeuchtturmCharDB
 

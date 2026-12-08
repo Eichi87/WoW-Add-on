@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.9.4)
+# Leuchtturm – Addon für WoW: Forever (v0.9.5)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -69,8 +69,10 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
   „Gift auf dir: Läutern – klicken!" (im Kampf ggf. nur „Debuff auf dir"). Linksklick wirkt auf dich.
   Hat nur jemand aus der Gruppe so einen Debuff, leuchtet er **gelb** mit der Anzahl, ohne Ton:
   Mitglied anklicken, dann **Rechtsklick** auf den Button – der wirkt aufs Ziel. Erkannt wird über den
-  Spielfilter „nur entfernbare Debuffs" (reicht auch im Kampf, solange das Spiel verrät, dass es einen
-  gibt) und außerhalb der Kampfsperre zusätzlich über den Debuff-Typ. `/ltm leiste` zeigt, was lesbar war.
+  Debuff-Typ (Magie/Gift/Krankheit). Im Kampf sperrt Forever den Typ; dann zählt der Spielfilter
+  „nur entfernbare Debuffs", aber nur, wenn er vorher außerhalb des Kampfes gezeigt hat, dass er
+  wirklich filtert. Liefert er Unpassendes, wird er abgeschaltet (seit v0.9.5 – vorher schlug Läutern
+  deshalb ständig an). `/ltm leiste` zeigt den Stand, `/ltm reinigen` listet deine Debuffs mit Typ.
   Nur auf dich achten: beim Eintrag `gruppe = false` setzen.
 - **Wetz- und Gewichtssteine** (seit v0.9.2, Krieger, Schurke, Paladin). Je ein Button für Haupt-
   und Nebenhand, passend zur Waffe: Schwert, Axt, Dolch, Stangenwaffe → **Wetzstein**; Streitkolben,
