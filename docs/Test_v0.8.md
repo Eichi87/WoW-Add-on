@@ -17,8 +17,7 @@ Dauer: etwa 10 Minuten mit einem Paladin.
             zauber = { "Siegel der Rechtschaffenheit", "Siegel des Befehls", "Siegel des Kreuzfahrers",
                        "Siegel der Weisheit", "Siegel des Lichts", "Siegel der Gerechtigkeit",
                        "Siegel des Furors" },
-            dauer = 30, warnenAb = 5, wann = "kampf", lautNach = 5, merken = true,
-            verbrauchtDurch = { "Richturteil", "Judgement" } },
+            dauer = 30, warnenAb = 5, wann = "kampf", lautNach = 5, merken = true },
 ```
 
 Optional: Beim Eintrag `titel = "Aura"` hinten `merken = true` ergänzen, dann merkt sich auch der
@@ -30,14 +29,14 @@ Aura-Button die zuletzt gewirkte Aura.
 | Leiste ansehen | neuer Button mit dem Symbol von Siegel der Rechtschaffenheit; außerhalb des Kampfes blass, auch ohne Siegel |
 | Maus auf den Button | Tooltip „Linksklick: Siegel der Rechtschaffenheit“ |
 | Siegel der Weisheit (oder ein anderes) aus dem Zauberbuch wirken | Button wird grau/aktiv und zeigt das Symbol von Siegel der Weisheit; ab jetzt wirkt der Klick dieses Siegel (im Kampf gewechselt: ab Kampfende) |
-| Kampf beginnen, Siegel aktiv, dann Richturteil | Button leuchtet sofort rot, aber noch **kein** Ton |
+| Kampf beginnen, Siegel aktiv, dann Richturteil | Button bleibt grau (Richturteil verbraucht das Siegel in Forever nicht, seit v0.9.4) |
 | gleich wieder Siegel per Klick wirken | Button wieder grau, kein Ton |
-| Richturteil und dann 5 s kein Siegel | Ton und „Siegel fehlt!“ in der Bildschirmmitte, einmal |
+| Siegel auslaufen lassen und dann 5 s kein Siegel | Ton und „Siegel fehlt!“ in der Bildschirmmitte, einmal |
 | Siegel 30 s auslaufen lassen | in den letzten 5 s gelb mit Sekunden |
 | nach dem Kampf `/ltm leiste` | Zeile „Siegel: aktiv, noch …“ bzw. „fehlt“ |
 
 ## Was ich zurück brauche
-- ob Richturteil das Siegel in Forever wirklich verbraucht (Siegel-Symbol über der Minikarte bzw. bei den Buffs weg?)
+- wie lange ein Siegel in Forever hält (`/ltm leiste` direkt nach dem Wirken zeigt die Restzeit)
 - ob 5 s bis zum Ton passt oder lieber kürzer/länger
 - ob die Siegel- und Aurennamen stimmen (fehlt ein Siegel, das du kennst, in der Leiste? `/ltm leiste` zeigt es)
 - jede rote Lua-Fehlermeldung

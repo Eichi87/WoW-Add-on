@@ -49,8 +49,8 @@
      rechts     : optional – Zauber auf Rechtsklick (z. B. Tier wiederbeleben)
      merken     : optional, true = Linksklick wirkt den Zauber aus der Liste, den
                   du zuletzt selbst gewirkt hast (z. B. Siegel, Aura)
-     verbrauchtDurch : optional – Zauber, der den Buff wegnimmt (Richturteil
-                  verbraucht das Siegel); danach gilt er sofort als fehlend
+     verbrauchtDurch : optional – Zauber, der den Buff wegnimmt (z. B. ein
+                  Zauber, der einen eigenen Buff aufbraucht); danach gilt er sofort als fehlend
      lautNach   : optional – Ton und Bildschirmtext erst, wenn der Buff so viele
                   Sekunden fehlt bzw. ausläuft (der Button leuchtet trotzdem sofort)
      item       : nur "zaehler": Gegenstands-ID (Seelensplitter = 6265)
@@ -164,17 +164,16 @@ Leuchtturm_Config = {
         PALADIN = {
           { titel = "Zorn der Gerechtigkeit", zauber = "Zorn der Gerechtigkeit",
             dauer = 1800, warnenAb = 60, wann = "immer", rollen = { "Tank" } },
-          -- Siegel: hält 30 s, Richturteil verbraucht es. Warnt nur im Kampf; der
-          -- Button leuchtet sofort rot, Ton und Bildschirmtext kommen aber erst,
-          -- wenn 5 s lang kein Siegel aktiv ist (Siegel → Richturteil → Siegel
-          -- gehört zur Rotation und soll nicht jedes Mal piepen).
+          -- Siegel: Richturteil verbraucht es in Forever nicht (Daniel, 08.12.).
+          -- Dauer lernt das Addon selbst. Warnt nur im Kampf; der Button leuchtet
+          -- sofort rot, Ton und Bildschirmtext kommen erst, wenn 5 s lang kein
+          -- Siegel aktiv ist.
           -- Linksklick wirkt das Siegel, das du zuletzt selbst gewirkt hast.
           { titel = "Siegel",
             zauber = { "Siegel der Rechtschaffenheit", "Siegel des Befehls", "Siegel des Kreuzfahrers",
                        "Siegel der Weisheit", "Siegel des Lichts", "Siegel der Gerechtigkeit",
                        "Siegel des Furors" },
-            dauer = 30, warnenAb = 5, wann = "kampf", lautNach = 5, merken = true,
-            verbrauchtDurch = { "Richturteil", "Judgement" } },
+            dauer = 30, warnenAb = 5, wann = "kampf", lautNach = 5, merken = true },
           -- Läutern (ab Stufe 42; vorher Reinigung des Glaubens): leuchtet grün mit
           -- Ton, wenn du einen Debuff hast, den du entfernen kannst – Linksklick
           -- wirkt auf dich. Gelb mit Zahl: so viele aus der Gruppe haben einen –

@@ -1,4 +1,4 @@
-# Leuchtturm – Übergabe (Stand 08.12.2026, v0.9.3)
+# Leuchtturm – Übergabe (Stand 08.12.2026, v0.9.4)
 
 Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn möglich).
 - Klassen-Leiste (v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber, keine Automatisierung.
@@ -11,7 +11,7 @@ Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn mög
 - Ein Addon darf keine Netzwerkverbindungen aufbauen, keine Dateien lesen und nur seine eigenen gespeicherten Variablen schreiben. Lua-Dateien werden nur beim Login/Reload geladen, und nur die in der .toc. Darum läuft der Abgleich über ein Python-Hilfsskript, das `Index.lua` erzeugt.
 
 ## Aufbau
-- `Leuchtturm.toc` – Interface 16001, Version 0.9.3, SavedVariables: LeuchtturmDB (kontoweit), SavedVariablesPerCharacter: LeuchtturmCharDB
+- `Leuchtturm.toc` – Interface 16001, Version 0.9.4, SavedVariables: LeuchtturmDB (kontoweit), SavedVariablesPerCharacter: LeuchtturmCharDB
 - `Config.lua` – Charaktere (Name → spieler, klasse, rolle, spec), Leisten-Einträge je Klasse, Moduleinstellungen
 - `Index.lua` – vom Hilfsskript erzeugt (Platzhalter im Repo): Metadaten + Inhalt aller Spielerdateien
 - `Core.lua` – erkennt Charakter/Klasse/Spieler, liest Config, startet Module, Chatbefehle `/ltm`
@@ -29,6 +29,7 @@ Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn mög
 - Rolle statt Spec als Hauptfilter (Tank/Heiler/DD, ohne Angabe = DD).
 - Krieger-Schlachtruf warnt nur im Kampf, alle anderen Einträge auch außerhalb.
 - Klick wirkt auf den Spieler selbst (unit = player), nur Proc-Buttons (Schattenblitz) wirken aufs Ziel (unit = target).
+- v0.9.4: Daniel (08.12.): In Forever verbraucht Richturteil das Siegel **nicht** (Annahme aus v0.8 nach Classic-Regeln war falsch). `verbrauchtDurch` beim Siegel entfernt; das Feld bleibt als allgemeine Möglichkeit im Code. Siegel-Dauer lernt das Addon selbst (Startwert 30 s), tatsächliche Dauer in Forever noch unbekannt.
 - v0.9.3: Daniel (08.12.) meldete, dass „Siegel des Furors“ (neu in Forever, nicht in Classic/Retail) vom Siegel-Button nicht erkannt wird. In die Siegel-Liste aufgenommen (als letztes, damit der Standard-Klick ohne Vorgeschichte Rechtschaffenheit bleibt).
 - v0.9.2: Daniel (07.12.) fragte „Rauer Gewichtstein usw.?“. Neue Leisten-Art `stein` (zwei Einträge in `leiste.alle`: Haupthand/Nebenhand, neues allgemeines Feld `nurKlassen = { "WARRIOR", "ROGUE", "PALADIN" }`, Nebenhand ohne Paladin). Waffe über `GetInventoryItemID(16/17)` + `GetItemInfoInstant` (Klasse 2): Unterklassen 0/1/6/7/8/15 = scharf (Wetzstein), 4/5/10 = stumpf (Gewichtsstein), 13 Faust = beide (im Client ungeprüft, welcher Stein wirklich passt). Steine als IDs im Code (`STEINE` in Leiste.lua): Wetzstein 12404/7964/2871/2863/2862, Gewichtsstein 12643/7965/3241/3240/3239, bester zuerst; Elementar-/Geweihter Wetzstein bewusst nicht. Button nur mit passendem Stein in den Taschen (`GetItemCount`), Grund sonst in `/ltm leiste`. Klick = `type1 = "macro"`, `macrotext1 = "/use item:ID\n/use 16|17"`; Umbau nur außerhalb des Kampfes (`BAG_UPDATE_DELAYED`, `UNIT_INVENTORY_CHANGED`, `PLAYER_EQUIPMENT_CHANGED`). Zustand über `GetWeaponEnchantInfo` wie beim Schamanen (jede Waffenverzauberung zählt, auch Gift/Öl), Dauer 30 min, gelb ab 60 s, warnt auch außerhalb des Kampfes. Ungeprüft: ob `/use item:ID` + `/use 16` in Forever geht, Bestätigungsfrage beim Überschreiben.
 - v0.9.1: Daniel (07.12.) fragte nach „Überlebenswille der Menschen“. Laut Warcraft Wiki/Warcraft Tavern gibt es in Forever die Menschen-Fähigkeit Überlebenswille (ID 1259718, „Entfernt sofort alle Betäubungseffekte“, 3 min, teilt ggf. 90 s mit ähnlichen Effekten). Umgesetzt als zweiter `befreien`-Eintrag in `leiste.alle` mit `voelker = { "Human" }` und neuem allgemeinem Config-Feld `gegen` (Kontrollverlust-Arten, Standard `{ "ROOT", "SNARE" }`; STUN schließt STUN_MECHANIC ein). Wege je nach `gegen`: Kontrollverlust immer, Tempo nur bei SNARE, Tastendruck nur bei ROOT, neuer Weg 5 „Steuerung“ nur bei STUN: `HasFullControl()` false + Geschwindigkeit 0 für ≥ 0,3 s, nur wenn `C_LossOfControl` die Art nicht lesbar liefert (sonst entscheidet die gelesene Art; Furcht/Verwandlung lösen nicht aus). Fehlalarm-Risiko von Weg 5: Kopfnuss/Verwandlung/Schlaf bei gesperrter Art (Überlebenswille wirkt dann einfach nicht). Debuff-Namen und der deutsche Zaubername (Überlebenswille, alternativ Jeder für sich) ungeprüft.
@@ -76,13 +77,14 @@ Paladin Tank, Druide Tank, Priester Heilig; Krieger, Jäger, Magier, Hexenmeiste
 - v0.9.1: Überlebenswille (Test `mensch` mit 18 Prüfungen).
 - v0.9.2: Wetz- und Gewichtssteine (Tests `steine` mit 18 und `steinehexer` mit 1 Prüfung).
 - v0.9.3: Siegel des Furors (+1 Prüfung im Test `paladin`).
-- `tests/alle_tests.sh`: 225 Prüfungen, alle bestanden.
+- v0.9.4: Test `paladin` umgestellt (Richturteil lässt Siegel stehen, Meldung nach Auslaufen + 5 s), 17 Prüfungen.
+- `tests/alle_tests.sh`: 224 Prüfungen, alle bestanden.
 
 ## Offene Punkte
 0. v0.9.2 ingame prüfen (Guile): Stein-Button mit Schwert/Kolben, legt der Klick den Stein auf die Waffe, Faustwaffe (welcher Stein passt wirklich), Restzeit und Warnung.
 0. v0.9.1 ingame prüfen (Mensch, z. B. Guile): erscheint der Button Überlebenswille (deutscher Name?), leuchtet er bei Betäubung und über welchen Weg (`/ltm fessel`, `/ltm leiste`), Fehlalarme bei Furcht/Kopfnuss/Verwandlung?
 0. v0.9.0 ingame prüfen (Paladin): leuchtet Läutern bei Gift/Krankheit/Magie auf dir auch im Kampf (`/ltm leiste` zeigt „Wege: du lesbar/gesperrt“), Gruppenanzeige, Rechtsklick aufs Ziel.
-0. v0.8.0 ingame prüfen (Paladin): Siegel-Button, verbraucht Richturteil das Siegel wirklich, Ton nach 5 s ohne Siegel, Klick wirkt zuletzt benutztes Siegel. Daniel hat den Paladin in seiner lokalen Config eingetragen (Name nicht im Repo).
+0. v0.8.0 ingame prüfen (Paladin): Siegel-Button, Ton nach 5 s ohne Siegel, Klick wirkt zuletzt benutztes Siegel. Daniel hat den Paladin in seiner lokalen Config eingetragen (Name nicht im Repo).
 0. v0.7.0 ingame prüfen (Gnom): leuchtet Entfesselungskünstler bei Wurzeln und Verlangsamung, über welchen Weg (`/ltm fessel`, `/ltm leiste`), Fehlalarme (z. B. Betäubung, Reittier, Wasser)?
 0. v0.6.0 ingame prüfen (Gomez): leuchtet Schattentrance im Kampf, über welchen Weg (`/ltm leiste`), Ton/Text deutlich genug, trifft der Klick das Ziel.
 1. Kinderkrankheiten aus dem zweiten Ingame-Test (28.11.) beschreiben lassen und beheben; Verschieben/Skalieren ingame prüfen.

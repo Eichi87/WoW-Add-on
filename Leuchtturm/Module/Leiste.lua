@@ -13,7 +13,8 @@
   Arten (Feld "art" in der Config):
    buff     – Buff auf dir (Standard). Mit merken = true wirkt der Klick den
               zuletzt selbst gewirkten Zauber (Paladin: Siegel, Aura);
-              verbrauchtDurch = Zauber, der den Buff wegnimmt (Richturteil).
+              verbrauchtDurch = Zauber, der den Buff wegnimmt (derzeit ungenutzt;
+              Richturteil verbraucht das Siegel in Forever nicht).
    waffe    – Waffenverzauberung (Schamane)
    stein    – Wetz-/Gewichtsstein auf der Waffe (Haupt- oder Nebenhand).
               Passend zur Waffenart: Klinge (Schwert, Axt, Dolch, Stangenwaffe)
@@ -1217,7 +1218,7 @@ ns:RegistriereModul({
             db.letzter[e.titel] = name
             Anordnen()
           end
-          -- Richturteil verbraucht das Siegel: fehlt ab sofort (lesbar? dann gleich nachprüfen)
+          -- verbrauchtDurch: Buff fehlt ab sofort (lesbar? dann gleich nachprüfen)
           if e.art == "buff" and e.verbraucht[name] and not e.zaehlt[name] then
             e.ablauf, e.dauer = nil, nil
             SetzeSweep(e)

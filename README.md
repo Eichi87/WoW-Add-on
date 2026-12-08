@@ -5,7 +5,7 @@ erinnert an fehlende oder auslaufende Buffs und Ressourcen; ein Klick wirkt den 
 Keine Automatisierung. Dazu ein charakterübergreifendes Hinweissystem: wer braucht dieses
 Rezept, dieses Material, diesen Gegenstand – über alle Spieler, abgeglichen per Syncthing.
 
-Aktueller Stand: **v0.9.3** (Siegel des Furors zählt beim Siegel-Button; v0.9.2: Krieger/Schurke/Paladin: Wetz- und Gewichtssteine, passend zur Waffe, Klick benutzt den besten Stein aus den Taschen; v0.9.1: Mensch: Überlebenswille leuchtet, wenn du betäubt bist; v0.9.0: Paladin: Läutern leuchtet bei entfernbaren Debuffs auf dir oder in der Gruppe; v0.8: Siegel-Button, warnt im Kampf, Klick wirkt das zuletzt benutzte Siegel; v0.7: Gnom: Entfesselungskünstler leuchtet mit eigenem Ton, wenn du festgewurzelt oder verlangsamt bist; v0.6: Schattentrance-Proc und Dämon-Button für den Hexenmeister; noch nicht im Spiel getestet).
+Aktueller Stand: **v0.9.4** (Richturteil gilt nicht mehr als Siegel-Verbrauch; v0.9.3: Siegel des Furors zählt beim Siegel-Button; v0.9.2: Krieger/Schurke/Paladin: Wetz- und Gewichtssteine, passend zur Waffe, Klick benutzt den besten Stein aus den Taschen; v0.9.1: Mensch: Überlebenswille leuchtet, wenn du betäubt bist; v0.9.0: Paladin: Läutern leuchtet bei entfernbaren Debuffs auf dir oder in der Gruppe; v0.8: Siegel-Button, warnt im Kampf, Klick wirkt das zuletzt benutzte Siegel; v0.7: Gnom: Entfesselungskünstler leuchtet mit eigenem Ton, wenn du festgewurzelt oder verlangsamt bist; v0.6: Schattentrance-Proc und Dämon-Button für den Hexenmeister; noch nicht im Spiel getestet).
 
 ## Inhalt
 - [`Leuchtturm/`](Leuchtturm/) – der Addon-Ordner, so wie er nach `Interface\AddOns\` kopiert wird
