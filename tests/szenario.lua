@@ -397,7 +397,7 @@ end
 -- Paladin: Siegel (Wunsch 07.12.2026)
 if rolle == "paladin" then
   M.spieler = { name = "Paladinname", realm = "Forever", klasse = "PALADIN", stufe = 20, sex = 2 }
-  local ids = { ["Siegel der Rechtschaffenheit"] = 21084, ["Siegel des Kreuzfahrers"] = 21082,
+  local ids = { ["Siegel der Rechtschaffenheit"] = 21084, ["Siegel des Kreuzfahrers"] = 21082, ["Siegel des Furors"] = 90001,
                 ["Richturteil"] = 20271, ["Aura der Hingabe"] = 465, ["Vergeltungsaura"] = 7294 }
   local namen = {}
   for n, id in pairs(ids) do namen[id] = n end
@@ -463,6 +463,12 @@ if rolle == "paladin" then
   Pruefe(Enthaelt(Befehl("leiste"), "Siegel: |cffff5555fehlt"), "Richturteil außerhalb: zunächst fehlt")
   Tick(); Tick(); Tick()
   Pruefe(Enthaelt(Befehl("leiste"), "Siegel: aktiv, noch"), "kurz danach nachgelesen: Siegel doch noch da")
+
+  -- Siegel des Furors (neu in Forever) zählt auch
+  auren = { { name = "Siegel des Furors", spellId = 90001, expirationTime = GetTime() + 30, duration = 30, sourceUnit = "player" } }
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "h", 90001); M.Feuer("UNIT_AURA", "player"); Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Siegel: aktiv, noch") and siegel.attr.spell1 == "Siegel des Furors",
+    "Siegel des Furors zählt und kommt auf Linksklick")
 
   -- Aura: zuletzt gewirkte merken
   local aura = Knopf("Aura der Hingabe")

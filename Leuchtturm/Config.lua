@@ -171,7 +171,8 @@ Leuchtturm_Config = {
           -- Linksklick wirkt das Siegel, das du zuletzt selbst gewirkt hast.
           { titel = "Siegel",
             zauber = { "Siegel der Rechtschaffenheit", "Siegel des Befehls", "Siegel des Kreuzfahrers",
-                       "Siegel der Weisheit", "Siegel des Lichts", "Siegel der Gerechtigkeit" },
+                       "Siegel der Weisheit", "Siegel des Lichts", "Siegel der Gerechtigkeit",
+                       "Siegel des Furors" },
             dauer = 30, warnenAb = 5, wann = "kampf", lautNach = 5, merken = true,
             verbrauchtDurch = { "Richturteil", "Judgement" } },
           -- Läutern (ab Stufe 42; vorher Reinigung des Glaubens): leuchtet grün mit
