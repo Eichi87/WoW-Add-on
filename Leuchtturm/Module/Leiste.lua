@@ -1013,32 +1013,56 @@ ns:RegistriereModul({
     --  2. Debuff-Typ (Magie/Gift/Krankheit) selbst prüfen, solange lesbar.
     -- Liefert true/false (nil = nichts lesbar), Weg und Typ.
     -- -----------------------------------------------------------------
+    -- Der Spielfilter "HARMFUL|RAID" soll nur entfernbare Debuffs liefern. In
+    -- Forever liefert er auch anderes (Daniel, 08.12.: Läutern schlug ständig
+    -- an). Deshalb:
+    --  - Ist der Typ lesbar, entscheidet immer der Typ.
+    --  - Liefert der Filter lesbar etwas Unpassendes: für die Sitzung abgeschaltet.
+    --  - Im Kampf (Felder gesperrt) wird er nur geglaubt, wenn er vorher
+    --    bewiesen hat, dass er filtert (lesbar weniger Einträge als alle Debuffs).
+    local raidStand, raidZweifel = "ungeprüft", nil   -- "bestätigt" | "abgeschaltet"
+    local function Liste(unit, filter)
+      local t = {}
+      for i = 1, 40 do
+        local ok, d = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, filter)
+        if not ok then return nil end
+        if d == nil then break end
+        if ns.IstGeheim(d) or type(d) ~= "table" or ns.IstGeheim(d.dispelName) or ns.IstGeheim(d.name) then
+          t.geheim = true
+        end
+        t[#t + 1] = d
+      end
+      return t
+    end
     local function ReinigbarAuf(unit, typen)
       if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return nil end
-      local raid
-      local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, 1, "HARMFUL|RAID")
-      if ok and not ns.IstGeheim(a) then
-        if a ~= nil then
-          local typ = type(a) == "table" and a.dispelName
-          if ns.IstGeheim(typ) then typ = nil end
-          return true, "Spiel", typ
+      local alle = Liste(unit, "HARMFUL")
+      local raid = raidStand ~= "abgeschaltet" and Liste(unit, "HARMFUL|RAID") or nil
+
+      if alle and not alle.geheim then
+        -- lesbar: der Typ entscheidet; nebenbei den Spielfilter prüfen
+        if raid and not raid.geheim then
+          for _, d in ipairs(raid) do
+            if not (d.dispelName and typen[d.dispelName]) then
+              raidStand = "abgeschaltet"
+              raidZweifel = tostring(d.name or "?") .. " (" .. tostring(d.dispelName or "kein Typ") .. ")"
+              break
+            end
+          end
+          if raidStand == "ungeprüft" and #raid < #alle then raidStand = "bestätigt" end
         end
-        raid = false
+        for _, d in ipairs(alle) do
+          if d.dispelName and typen[d.dispelName] then return true, "Typ", d.dispelName end
+        end
+        return false, nil
       end
-      if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then return raid, nil end
-      local ok2, typ = pcall(function()
-        for i = 1, 40 do
-          local d = C_UnitAuras.GetAuraDataByIndex(unit, i, "HARMFUL")
-          if not d then return false end
-          local t = d.dispelName
-          if ns.IstGeheim(t) then return nil end
-          if t and typen[t] then return t end
-        end
-        return false
-      end)
-      if ok2 and typ then return true, "Typ", typ end
-      if ok2 and typ == false then return false, nil end
-      return raid, nil
+
+      -- gesperrt: nur ein bestätigter Spielfilter zählt
+      if raid and raidStand == "bestätigt" then
+        if #raid > 0 then return true, "Spiel", nil end
+        return false, nil
+      end
+      return nil, nil
     end
 
     local function Gruppenmitglieder()
@@ -1300,6 +1324,7 @@ ns:RegistriereModul({
           status = status .. (", Gruppe: %d betroffen"):format(e.gruppeN)
             .. (" – Wege: du %s, Gruppe %s, %d Erkennungen seit Login"):format(
                  e.reinigWege.selbst or "?", e.reinigWege.gruppe or "?", e.anzahl)
+            .. (" – Spielfilter %s"):format(raidStand == "abgeschaltet" and ("abgeschaltet (lieferte " .. (raidZweifel or "?") .. ")") or raidStand)
         elseif e.art == "befreien" then
           status = e.fesselArt and ("|cff33e6ff%s|r (erkannt über %s)"):format(e.fesselArt, e.quelle or "?") or "frei"
           if e.cdBis then
@@ -1345,6 +1370,28 @@ ns:RegistriereModul({
           SetzeSweep(e)
         end
       end
+    end)
+    ns:RegistriereBefehl("reinigen", "Läutern-Diagnose: deine Debuffs mit Typ und was der Spielfilter liefert", function()
+      if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then ns.Ausgabe("Auren-API fehlt.") return end
+      local function Zeile(d)
+        if d == nil then return nil end
+        if ns.IstGeheim(d) or type(d) ~= "table" then return "gesperrt" end
+        local n, t = d.name, d.dispelName
+        return ("%s (%s)"):format(ns.IstGeheim(n) and "Name gesperrt" or tostring(n),
+          ns.IstGeheim(t) and "Typ gesperrt" or tostring(t or "kein Typ"))
+      end
+      for _, filter in ipairs({ "HARMFUL", "HARMFUL|RAID" }) do
+        local teile = {}
+        for i = 1, 40 do
+          local ok, d = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, filter)
+          if not ok then teile[#teile + 1] = "Fehler"; break end
+          local z = Zeile(d)
+          if not z then break end
+          teile[#teile + 1] = z
+        end
+        ns.Ausgabe(("%s: %s"):format(filter, #teile > 0 and table.concat(teile, ", ") or "nichts"))
+      end
+      ns.Ausgabe("Spielfilter " .. (raidStand == "abgeschaltet" and ("abgeschaltet, lieferte " .. (raidZweifel or "?")) or raidStand))
     end)
     ns:RegistriereBefehl("fessel", "Protokoll an/aus: jede Erkennung von Wurzeln/Verlangsamung/Betäubung im Chat", function()
       db.fesselProtokoll = not db.fesselProtokoll or nil

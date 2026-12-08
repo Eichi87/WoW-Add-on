@@ -483,20 +483,24 @@ if rolle == "laeutern" then
   end
   C_Spell.GetSpellName = function(id) return namen[id] end
   local debuffs = { player = {}, party1 = {}, party2 = {} }
-  local raidFilter, gesperrt = true, false
+  local raidFilter, gesperrt, raidAlles = true, false, false
+  local GEHEIM = setmetatable({}, { __tostring = function() return "geheim" end })
+  issecretvalue = function(v) return v == GEHEIM end
+  local function Gesperrt() return { name = GEHEIM, dispelName = GEHEIM } end
   C_UnitAuras.GetAuraDataByIndex = function(unit, i, filter)
     local liste = debuffs[unit] or {}
     if filter == "HARMFUL|RAID" then
       if not raidFilter then error("Filter unbekannt") end
+      if raidAlles then return liste[i] and (gesperrt and Gesperrt() or liste[i]) end
       local n = 0
       for _, d in ipairs(liste) do
         if d.dispelName == "Magic" or d.dispelName == "Poison" or d.dispelName == "Disease" then
-          n = n + 1; if n == i then return gesperrt and {} or d end
+          n = n + 1; if n == i then return gesperrt and Gesperrt() or d end
         end
       end
       return nil
     end
-    if filter == "HARMFUL" then return liste[i] end
+    if filter == "HARMFUL" then return liste[i] and (gesperrt and Gesperrt() or liste[i]) end
   end
   C_Secrets = { ShouldAurasBeSecret = function() return gesperrt end }
   UnitExists = function(u) return u == "player" or u == "party1" or u == "party2" end
@@ -553,8 +557,33 @@ if rolle == "laeutern" then
   Pruefe(Enthaelt(Befehl("leiste"), "Gruppe: 2 betroffen"), "Gruppe: 2 betroffen")
   Pruefe(#texte == vorher, "Gruppe: kein Ton/Text")
 
+  -- 4b) Forever: Spielfilter liefert auch Unpassendes (Fehler 08.12.)
+  vorher = #texte
+  gesperrt, M.kampf = false, false; M.Feuer("PLAYER_REGEN_ENABLED")
+  debuffs.party1, debuffs.party2 = {}, {}
+  raidAlles = true
+  debuffs.player = { { name = "Erschöpfung", dispelName = nil } }
+  Tick(); Tick(1.1)
+  Pruefe(#texte == vorher, "Spielfilter liefert Debuff ohne Typ: kein Alarm")
+  local t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "Läutern: nichts auf dir") and Enthaelt(t, "Spielfilter abgeschaltet (lieferte Erschöpfung"), "Spielfilter wird abgeschaltet")
+  -- danach im Kampf (gesperrt): Filter wird nicht mehr geglaubt
+  gesperrt = true; M.kampf = true; M.Feuer("PLAYER_REGEN_DISABLED"); Tick()
+  Pruefe(#texte == vorher, "abgeschalteter Filter: auch im Kampf kein Fehlalarm")
+  t = Befehl("reinigen")
+  Pruefe(Enthaelt(t, "HARMFUL|RAID: Name gesperrt (Typ gesperrt)") and Enthaelt(t, "Spielfilter abgeschaltet"), "/ltm reinigen zeigt Diagnose")
+  -- außerhalb: echtes Gift wird weiter über den Typ erkannt
+  gesperrt = false; M.kampf = false; M.Feuer("PLAYER_REGEN_ENABLED")
+  debuffs.player = { { name = "Erschöpfung" }, { name = "Gift", dispelName = "Poison" } }
+  Tick()
+  Pruefe(#texte == vorher + 1 and Enthaelt(texte[#texte], "Gift auf dir"), "Gift weiter über Typ erkannt")
+  Pruefe(Enthaelt(Befehl("reinigen"), "HARMFUL: Erschöpfung (kein Typ), Gift (Poison)"), "/ltm reinigen listet Debuffs mit Typ")
+  debuffs.player = {}; raidAlles = false; Tick()
+  gesperrt = true; M.kampf = true; M.Feuer("PLAYER_REGEN_DISABLED")
+
   -- 5) Ohne RAID-Filter und gesperrt: nichts lesbar
   raidFilter = false; debuffs.party1, debuffs.party2 = {}, {}
+  debuffs.player = { { name = "Fluch", dispelName = "Curse" } }
   Tick(1.1)
   Pruefe(Enthaelt(Befehl("leiste"), "Wege: du gesperrt"), "ohne Filter und gesperrt: Weg gesperrt")
 end

@@ -28,6 +28,8 @@ Dauer: etwa 10 Minuten mit dem Paladin, am besten mit Julia in einer Gruppe.
 | Gegner suchen, der vergiftet, Krankheiten oder Magie-Debuffs wirkt (Spinnen, Ghule, Zauberwirker) | sobald du den Debuff hast: grün, Ton, Text; Linksklick entfernt ihn |
 | Fluch (z. B. Fluch der Schwäche) | **kein** Leuchten, den kann der Paladin nicht entfernen |
 | in der Gruppe: Julia hat so einen Debuff | Button gelb mit „1“, ohne Ton. Julia anklicken, Rechtsklick auf den Button entfernt ihn |
+| ohne entfernbaren Debuff (seit v0.9.5) | Button bleibt blass, kein Ton – auch im Kampf |
+| `/ltm reinigen` | listet deine Debuffs mit Typ und den Stand des Spielfilters |
 | nach dem Kampf `/ltm leiste` | Zeile „Läutern: … – Wege: du lesbar/gesperrt, Gruppe …, N Erkennungen seit Login“ |
 
 ## Was ich zurück brauche
