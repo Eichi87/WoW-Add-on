@@ -438,31 +438,24 @@ if rolle == "paladin" then
     "zuletzt gewirktes Siegel kommt auf Linksklick und wird gemerkt")
   Pruefe(Enthaelt(Befehl("leiste"), "Siegel: aktiv, noch"), "Siegel aktiv")
 
-  -- Kampf: Auren gesperrt, Richturteil verbraucht das Siegel
+  -- Kampf: Auren gesperrt; Richturteil verbraucht das Siegel in Forever NICHT (Daniel, 08.12.)
   gesperrt = true; M.kampf = true; M.Feuer("PLAYER_REGEN_DISABLED"); M.Feuer("UNIT_AURA", "player"); Tick()
   Pruefe(Enthaelt(Befehl("leiste"), "Siegel: aktiv"), "im Kampf (gesperrt) bleibt das Siegel aktiv")
   local vorher = #texte
   M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "b", 20271); Tick()
-  Pruefe(Enthaelt(Befehl("leiste"), "Siegel: |cffff5555fehlt"), "Richturteil: Siegel fehlt sofort")
-  Pruefe(#texte == vorher, "Siegel fehlt: Button leuchtet, aber noch kein Ton/Text")
-  -- sofort neues Siegel: keine Meldung
-  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "c", 21082); Tick(); Tick(1)
-  Pruefe(#texte == vorher and Enthaelt(Befehl("leiste"), "Siegel: aktiv, noch"), "Siegel gleich erneuert: keine Meldung")
-  -- Richturteil, dann 5 s kein Siegel: genau eine Meldung
-  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "d", 20271)
+  Pruefe(Enthaelt(Befehl("leiste"), "Siegel: aktiv, noch"), "Richturteil: Siegel bleibt aktiv")
+  Pruefe(#texte == vorher, "Richturteil: keine Meldung")
+  -- Siegel läuft aus: Button sofort rot, aber erst nach 5 s eine Meldung
+  for _ = 1, 150 do Tick() end
+  Pruefe(Enthaelt(Befehl("leiste"), "Siegel: |cffff5555fehlt"), "Siegel ausgelaufen: fehlt")
   for _ = 1, 30 do Tick() end
   Pruefe(#texte == vorher + 1 and Enthaelt(Meldungen(), "Siegel fehlt!"), "nach 5 s ohne Siegel: eine Meldung")
   for _ = 1, 20 do Tick() end
   Pruefe(#texte == vorher + 1, "keine Dauermeldung")
+  -- neues Siegel und gleich wieder weg (< 5 s): keine weitere Meldung
   M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "e", 21082); Tick()
-
-  -- Kampfende, Aura lesbar: echter Stand gewinnt (Richturteil hat in Wahrheit nicht verbraucht)
+  Pruefe(Enthaelt(Befehl("leiste"), "Siegel: aktiv, noch"), "Siegel erneuert: aktiv")
   gesperrt = false; M.kampf = false; M.Feuer("PLAYER_REGEN_ENABLED")
-  auren = { { name = "Siegel des Kreuzfahrers", spellId = 21082, expirationTime = GetTime() + 20, duration = 30, sourceUnit = "player" } }
-  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "f", 20271); Tick()
-  Pruefe(Enthaelt(Befehl("leiste"), "Siegel: |cffff5555fehlt"), "Richturteil außerhalb: zunächst fehlt")
-  Tick(); Tick(); Tick()
-  Pruefe(Enthaelt(Befehl("leiste"), "Siegel: aktiv, noch"), "kurz danach nachgelesen: Siegel doch noch da")
 
   -- Siegel des Furors (neu in Forever) zählt auch
   auren = { { name = "Siegel des Furors", spellId = 90001, expirationTime = GetTime() + 30, duration = 30, sourceUnit = "player" } }
