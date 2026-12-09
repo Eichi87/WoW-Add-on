@@ -25,6 +25,7 @@ echo "== Mensch: Überlebenswille"; lua5.1 tests/szenario.lua mensch "$T/daniel"
 echo "== Kein Gnom: kein Knopf"; lua5.1 tests/szenario.lua keingnom "$T/daniel"
 echo "== Krieger: Wetz- und Gewichtssteine"; lua5.1 tests/szenario.lua steine "$T/daniel"
 echo "== Hexenmeister: keine Steine"; lua5.1 tests/szenario.lua steinehexer "$T/daniel"
+echo "== Krieger: Demoralisierender Ruf"; lua5.1 tests/szenario.lua gebruell "$T/daniel"
 echo "== Ausgeschlossener Charakter"; lua5.1 tests/szenario.lua ausgeschlossen "$T/daniel"
 echo "== Julia spielt, loggt aus"; lua5.1 tests/szenario.lua julia1 "$T/julia"
 sync julia Julia

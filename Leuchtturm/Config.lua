@@ -31,6 +31,8 @@
                   "proc" (kurzer Proc, z. B. Schattentrance – leuchtet violett),
                   "befreien" (Volksfähigkeit gegen Kontrollverlust, z. B.
                   Entfesselungskünstler, Überlebenswille – leuchtet türkis),
+                  "debuff" (eigener Debuff auf dem feindlichen Ziel, z. B.
+                  Demoralisierender Ruf – rot, wenn er auf dem Ziel fehlt),
                   "reinigen" (Debuff entfernen, z. B. Läutern – leuchtet grün,
                   wenn du einen hast, gelb mit Anzahl, wenn jemand aus der Gruppe)
      titel      : Anzeigename
@@ -52,7 +54,8 @@
      verbrauchtDurch : optional – Zauber, der den Buff wegnimmt (z. B. ein
                   Zauber, der einen eigenen Buff aufbraucht); danach gilt er sofort als fehlend
      lautNach   : optional – Ton und Bildschirmtext erst, wenn der Buff so viele
-                  Sekunden fehlt bzw. ausläuft (der Button leuchtet trotzdem sofort)
+                  Sekunden fehlt bzw. ausläuft (der Button leuchtet trotzdem sofort;
+                  bei "debuff" nur für "fehlt")
      item       : nur "zaehler": Gegenstands-ID (Seelensplitter = 6265)
      minimum    : nur "zaehler"/"munition": darunter wird gewarnt
      hand       : nur "waffe"/"stein": "haupt" (Standard) oder "neben"
@@ -153,6 +156,14 @@ Leuchtturm_Config = {
         { art = "stein", titel = "Stein (Nebenhand)", hand = "neben",
           nurKlassen = { "WARRIOR", "ROGUE" },
           dauer = 1800, warnenAb = 60, wann = "immer" },
+        -- Demoralisierender Ruf (Krieger) / Demoralisierendes Gebrüll (Druide):
+        -- im Kampf rot, wenn der Debuff auf deinem feindlichen Ziel fehlt, gelb
+        -- in den letzten 5 s. Ton erst nach 3 s ohne Debuff. Klick wirkt ihn.
+        -- Der Ruf/das Gebrüll des anderen zählt mit.
+        { art = "debuff", titel = "Demoralisierender Ruf",
+          zauber = { "Demoralisierender Ruf", "Demoralisierendes Gebrüll" },
+          nurKlassen = { "WARRIOR", "DRUID" },
+          dauer = 30, warnenAb = 5, wann = "kampf", lautNach = 3 },
       },
 
       klassen = {

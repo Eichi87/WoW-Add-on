@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.9.5)
+# Leuchtturm – Addon für WoW: Forever (v0.9.6)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -30,7 +30,7 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
 |------------------|-------------------------------------------------------------------|
 | `/ltm`           | erkannter Charakter, Klasse, Rolle, Spec, aktive Module, Befehle  |
 | `/ltm leiste`    | alle Einträge der Leiste und Status (zeigt auch falsche Namen)    |
-| `/ltm test`      | Warnungen der Leiste durchspielen (Procs leuchten 10 s, Entfesselungskünstler/Überlebenswille 8 s) |
+| `/ltm test`      | Warnungen der Leiste durchspielen (Buffs und Demoralisierender Ruf laufen in 5 s aus, Procs leuchten 10 s, Entfesselungskünstler/Überlebenswille 8 s) |
 | `/ltm fessel`    | Protokoll an/aus: jede Erkennung von Wurzeln/Verlangsamung/Betäubung erscheint im Chat |
 | `/ltm verschieben` | Leiste entsperren: ziehen = verschieben, Mausrad = Größe; nochmal eingeben = fertig |
 | `/ltm groesse 80` | Größe der Leiste in Prozent (50–250)                            |
@@ -74,6 +74,16 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
   wirklich filtert. Liefert er Unpassendes, wird er abgeschaltet (seit v0.9.5 – vorher schlug Läutern
   deshalb ständig an). `/ltm leiste` zeigt den Stand, `/ltm reinigen` listet deine Debuffs mit Typ.
   Nur auf dich achten: beim Eintrag `gruppe = false` setzen.
+- **Krieger: Demoralisierender Ruf** (seit v0.9.6; Druide: Demoralisierendes Gebrüll). Timer für den
+  Debuff auf deinem **feindlichen Ziel**, nur im Kampf. Fehlt er auf dem Ziel, leuchtet der Button **rot**;
+  Ton und „Demoralisierender Ruf fehlt auf dem Ziel!" kommen erst nach 3 s (damit nicht jeder kurze
+  Zielwechsel piept). In den letzten 5 s **gelb** mit Restsekunden, dazu sofort „… läuft aus!". Linksklick
+  wirkt den Ruf. Ohne feindliches Ziel, bei totem oder noch nicht gezogenem Gegner ist der Button blass.
+  Ruf und Gebrüll zählen gegenseitig (auch der eines anderen Spielers). Kann Leuchtturm die Debuffs des
+  Ziels lesen, ist die Anzeige je Gegner genau und die Dauer wird gelernt. Sperrt Forever sie im Kampf,
+  rechnet Leuchtturm ab deinem letzten eigenen Ruf (30 s) – dann für jedes Ziel gleich, weil der Ruf
+  flächig wirkt; bei Kampfende wird dieser Timer verworfen. `/ltm leiste` zeigt, welcher Weg gilt.
+  Weniger Ton: `lautNach` erhöhen; gar nicht: Eintrag aus `alle` löschen.
 - **Wetz- und Gewichtssteine** (seit v0.9.2, Krieger, Schurke, Paladin). Je ein Button für Haupt-
   und Nebenhand, passend zur Waffe: Schwert, Axt, Dolch, Stangenwaffe → **Wetzstein**; Streitkolben,
   Stab → **Gewichtsstein**; Faustwaffe → beides. Der Button erscheint nur, wenn ein passender Stein in

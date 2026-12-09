@@ -27,6 +27,13 @@
    proc     – kurzzeitiger Proc (Hexenmeister: Schattentrance). Blass, solange
               nichts los ist; bei Proc leuchtet der Button violett, dazu Ton
               und Bildschirmtext. Linksklick wirkt den Zauber aufs Ziel.
+   debuff   – eigener Debuff auf dem feindlichen Ziel (Krieger: Demoralisierender
+              Ruf, Druide: Demoralisierendes Gebrüll). Blass ohne feindliches
+              Ziel; fehlt der Debuff auf dem Ziel, leuchtet der Button rot, läuft
+              er bald aus, gelb mit Restsekunden. Linksklick wirkt den Zauber.
+              Erkennung über die Debuffs des Ziels (wenn lesbar) – fremde zählen
+              mit (zaehltAuch). Sperrt Forever sie im Kampf, rechnet Leuchtturm ab
+              deinem letzten eigenen Cast (gilt dann für jedes Ziel, da flächig).
    reinigen – Debuff entfernen (Paladin: Läutern / Reinigung des Glaubens).
               Blass, solange nichts zu entfernen ist. Hast du selbst einen
               Debuff, den du entfernen kannst, leuchtet der Button grün, dazu
@@ -64,6 +71,7 @@ local MELDUNGEN = {
   proc     = { bald = "%s!",                 fehlt = "%s!" },
   befreien = { bald = "%s!",                 fehlt = "%s!" },
   reinigen = { bald = "%s!",                 fehlt = "%s!" },
+  debuff   = { bald = "%s läuft aus!",       fehlt = "%s fehlt auf dem Ziel!" },
 }
 local REINIGEN_FARBE = { 0.3, 1, 0.3 }    -- grün
 local TYP_DE = { Magic = "Magie", Poison = "Gift", Disease = "Krankheit", Curse = "Fluch" }
@@ -257,7 +265,7 @@ ns:RegistriereModul({
           zauber     = zauber,
           rechts     = AlsListe(e.rechts),
           zaehlt     = zaehlt,
-          startDauer = e.dauer or (art == "waffe" and 300 or art == "proc" and 10 or 1800),
+          startDauer = e.dauer or (art == "waffe" and 300 or art == "proc" and 10 or art == "debuff" and 30 or 1800),
           -- nur "stein": eigene Steinlisten möglich (steine = { scharf = {…}, stumpf = {…} })
           steine     = (type(e.steine) == "table" and e.steine) or STEINE,
           steinID    = nil,   -- gewählter Stein (Gegenstands-ID)
@@ -311,6 +319,11 @@ ns:RegistriereModul({
           selbstTyp  = nil,
           gruppeN    = 0,     -- so viele andere in der Gruppe haben einen
           reinigWege = {},
+          -- nur "debuff":
+          ziel       = false, -- feindliches Ziel im Kampf vorhanden
+          castAblauf = nil,   -- eigener Timer ab letztem Cast (wenn Ziel-Debuffs gesperrt)
+          testAblauf = nil,
+          debuffWeg  = nil,   -- "Aura" | "eigener Timer" | "Test"
         }
         if art == "reinigen" and #eintraege[#eintraege].rechts == 0 then
           eintraege[#eintraege].rechts = zauber   -- Rechtsklick: derselbe Zauber aufs Ziel
@@ -570,6 +583,10 @@ ns:RegistriereModul({
           GameTooltip:AddLine("Grün: du hast einen Debuff, den du entfernen kannst.", 1, 1, 1)
           GameTooltip:AddLine("Gelb mit Zahl: so viele in der Gruppe haben einen.", 1, 1, 1)
         end
+        if e.art == "debuff" then
+          GameTooltip:AddLine("Rot: fehlt auf deinem Ziel. Gelb: läuft bald aus.", 1, 1, 1)
+          GameTooltip:AddLine("Blass ohne feindliches Ziel im Kampf.", 0.7, 0.7, 0.7)
+        end
         if e.art == "proc" then
           GameTooltip:AddLine("Leuchtet violett, sobald der Proc da ist.", 1, 1, 1)
           GameTooltip:AddLine(("Procs seit Login: %d"):format(e.anzahl), 1, 1, 1)
@@ -728,7 +745,9 @@ ns:RegistriereModul({
       if neu ~= e.zustand then
         e.zustand, e.zustandSeit, e.gewarnt = neu, jetzt, false
       end
-      if not e.gewarnt and jetzt - e.zustandSeit >= e.lautNach then
+      -- (debuff: lautNach nur für "fehlt" – "läuft aus" ist ja schon knapp)
+      local warteZeit = (e.art == "debuff" and neu ~= "fehlt") and 0 or e.lautNach
+      if not e.gewarnt and jetzt - e.zustandSeit >= warteZeit then
         e.gewarnt = true
         if neu == "bald"  then Warnen(e.meldung.bald:format(e.titel)) end
         if neu == "fehlt" then Warnen(e.meldung.fehlt:format(e.titel)) end
@@ -1107,6 +1126,78 @@ ns:RegistriereModul({
       end
     end
 
+    -- -----------------------------------------------------------------
+    -- Debuff auf dem Ziel (Demoralisierender Ruf / Gebrüll)
+    -- -----------------------------------------------------------------
+    -- Liefert die passenden Debuffs auf dem Ziel: Tabelle (ggf. leer) oder
+    -- nil, wenn Forever sie sperrt.
+    local function ZielDebuff(e)
+      if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return nil end
+      local treffer = false
+      for i = 1, 40 do
+        local ok, d = pcall(C_UnitAuras.GetAuraDataByIndex, "target", i, "HARMFUL")
+        if not ok then return nil end
+        if d == nil then break end
+        if ns.IstGeheim(d) or type(d) ~= "table" or ns.IstGeheim(d.name) then return nil end
+        if e.zaehlt[d.name] then
+          local ende = d.expirationTime
+          if ns.IstGeheim(ende) or type(ende) ~= "number" then return nil end
+          local dauer = (not ns.IstGeheim(d.duration)) and d.duration or 0
+          local q = d.sourceUnit
+          local mir = (not ns.IstGeheim(q)) and q == "player"
+          if mir and dauer > 0 and Enthaelt(e.zauber, d.name) then db.dauer[d.name] = dauer end
+          -- längster zählt (eigener oder fremder)
+          if not treffer or ende == 0 or (treffer.ende ~= 0 and ende > treffer.ende) then
+            treffer = { ende = ende, dauer = dauer }
+          end
+        end
+      end
+      return { treffer = treffer }
+    end
+
+    local function PruefeDebuff(e, jetzt)
+      if testBis and e.testAblauf then
+        e.ziel, e.debuffWeg = true, "Test"
+        e.ablauf = e.testAblauf > jetzt and e.testAblauf or nil
+        e.dauer = e.ablauf and 5 or nil
+        return
+      end
+      e.testAblauf = nil
+      local da    = Sicher(UnitExists, "target")
+      local feind = da and UnitCanAttack and Sicher(UnitCanAttack, "player", "target")
+      local tot   = da and Sicher(UnitIsDead, "target")
+      local kampf = da and UnitAffectingCombat and Sicher(UnitAffectingCombat, "target")
+      -- gesperrte Werte (nil) zählen im Zweifel als feindlich bzw. im Kampf
+      e.ziel = (da and feind ~= false and tot ~= true and kampf ~= false) and true or false
+      local alt = e.ablauf
+      if not e.ziel then
+        e.ablauf, e.dauer = nil, nil
+        if alt then SetzeSweep(e) end
+        return
+      end
+      local gelesen = ZielDebuff(e)
+      if gelesen then
+        e.debuffWeg = "Aura"
+        local t = gelesen.treffer
+        if not t then
+          e.ablauf, e.dauer = nil, nil
+        elseif t.ende == 0 then
+          e.ablauf, e.dauer = DAUERHAFT, 0
+        else
+          e.ablauf, e.dauer = t.ende, (t.dauer > 0 and t.dauer or e.startDauer)
+        end
+      else
+        e.debuffWeg = "eigener Timer"
+        if e.castAblauf and e.castAblauf > jetzt then
+          e.ablauf = e.castAblauf
+          e.dauer = e.castDauer or e.startDauer
+        else
+          e.castAblauf, e.ablauf, e.dauer = nil, nil, nil
+        end
+      end
+      if e.ablauf ~= alt then SetzeSweep(e) end
+    end
+
     -- Liefert Zustand ("aktiv" | "bald" | "fehlt" | "proc" | "fessel" | "reinigen" | "gruppe") und Text
     local function Bewerte(e, jetzt)
       if e.art == "reinigen" then
@@ -1121,6 +1212,12 @@ ns:RegistriereModul({
         if not e.procAktiv then return "aktiv", nil end
         local rest = e.ablauf and (e.ablauf - jetzt) or 0
         return "proc", rest > 0 and Zeitformat(rest) or "!"
+      elseif e.art == "debuff" then
+        if not e.ziel then return "aktiv", nil end
+        local rest = e.ablauf and (e.ablauf - jetzt) or nil
+        if not rest or rest <= 0 then return "fehlt", "!" end
+        if rest <= e.warnenAb then return "bald", Zeitformat(rest) end
+        return "aktiv", nil
       elseif e.art == "buff" or e.art == "waffe" or e.art == "stein" then
         local rest = e.ablauf and (e.ablauf - jetzt) or nil
         if rest and rest <= 0 then e.ablauf, e.dauer, rest = nil, nil, nil end
@@ -1167,6 +1264,7 @@ ns:RegistriereModul({
           if e.art == "proc" then PruefeProc(e, jetzt) end
           if e.art == "befreien" then PruefeFessel(e, jetzt) end
           if e.art == "reinigen" then PruefeReinigen(e, jetzt, langsamJetzt) end
+          if e.art == "debuff" then PruefeDebuff(e, jetzt) end
           local zustand, text = Bewerte(e, jetzt)
           local scharf = wirkbar and (imKampf or e.wann == "immer" or testBis ~= nil or e.art == "proc" or e.art == "befreien" or e.art == "reinigen")
           if zustand ~= "aktiv" and not scharf then
@@ -1230,6 +1328,11 @@ ns:RegistriereModul({
         for _, e in ipairs(eintraege) do
           -- Proc verbraucht: Leuchten zurücknehmen (Aura/Zauberzeit melden sich selbst)
           if e.art == "proc" and e.zaehlt[name] then e.overlayBis, e.testBis = nil, nil end
+          -- Debuff aufs Ziel gewirkt: eigener Timer (zählt, wenn das Spiel sperrt)
+          if e.art == "debuff" and e.zaehlt[name] then
+            local d = DauerFuer(name, e)
+            e.castAblauf, e.castDauer = GetTime() + d, d
+          end
           -- Befreit: Abklingzeit startet (Schätzung, falls das Spiel sie sperrt)
           if e.art == "befreien" and e.zaehlt[name] then e.gewirkt, e.testBis = GetTime(), nil end
           -- Begleiter beschworen: diesen künftig auf Linksklick (Anordnen spätestens nach dem Kampf)
@@ -1267,10 +1370,14 @@ ns:RegistriereModul({
         if griff:IsShown() then anker:StopMovingOrSizing(); MerkePosition(); Entsperren(false) end
       elseif ereignis == "PLAYER_REGEN_ENABLED" then
         imKampf = false
+        for _, e in ipairs(eintraege) do
+          if e.art == "debuff" then e.castAblauf = nil end   -- neuer Kampf, neue Gegner
+        end
         Anordnen(); AktualisiereBuffs(); Langsam(); AlleSweeps()
       elseif ereignis == "PLAYER_DEAD" then
         for _, e in ipairs(eintraege) do
           if e.art == "buff" then e.ablauf, e.dauer = nil, nil end
+          if e.art == "debuff" then e.castAblauf = nil end
         end
         AlleSweeps()
       elseif ereignis == "SPELLS_CHANGED" or ereignis == "PLAYER_LEVEL_UP"
@@ -1343,6 +1450,18 @@ ns:RegistriereModul({
           table.sort(treffer)
           status = status .. " – " .. table.concat(wege, ", ")
             .. " – Erkennungen seit Login: " .. (#treffer > 0 and table.concat(treffer, ", ") or "keine")
+        elseif e.art == "debuff" then
+          if not e.ziel then
+            status = "kein feindliches Ziel im Kampf"
+          elseif e.ablauf == DAUERHAFT then
+            status = "auf dem Ziel (dauerhaft)"
+          elseif e.ablauf then
+            status = ("auf dem Ziel, noch %s"):format(Zeitformat(e.ablauf - jetzt))
+          else
+            status = "|cffff5555fehlt auf dem Ziel|r"
+          end
+          status = status .. (" – erkannt über %s, Dauer %d s"):format(e.debuffWeg or "?",
+            math.floor(DauerFuer(e.bekannt or "", e) + 0.5))
         elseif e.art == "pet" then
           status = ({ da = "da", weg = "|cffff5555fehlt|r", ungluecklich = "|cffffcc00unglücklich|r" })[e.petStatus or ""] or "?"
         elseif e.art == "stein" then
@@ -1365,6 +1484,7 @@ ns:RegistriereModul({
         if e.art == "proc" then e.testBis = GetTime() + e.startDauer end
         if e.art == "befreien" then e.testBis = GetTime() + 8; e.gewirkt, e.cdBis = nil, nil end
         if e.art == "reinigen" then e.testBis = GetTime() + 8 end
+        if e.art == "debuff" then e.testAblauf = GetTime() + 5 end
         if e.art == "buff" or e.art == "waffe" or e.art == "stein" then
           e.ablauf, e.dauer = GetTime() + 5, 5
           SetzeSweep(e)
