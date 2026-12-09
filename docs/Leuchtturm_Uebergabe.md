@@ -1,4 +1,4 @@
-# Leuchtturm – Übergabe (Stand 08.12.2026, v0.9.5)
+# Leuchtturm – Übergabe (Stand 09.12.2026, v0.9.6)
 
 Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn möglich).
 - Klassen-Leiste (v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber, keine Automatisierung.
@@ -11,12 +11,12 @@ Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn mög
 - Ein Addon darf keine Netzwerkverbindungen aufbauen, keine Dateien lesen und nur seine eigenen gespeicherten Variablen schreiben. Lua-Dateien werden nur beim Login/Reload geladen, und nur die in der .toc. Darum läuft der Abgleich über ein Python-Hilfsskript, das `Index.lua` erzeugt.
 
 ## Aufbau
-- `Leuchtturm.toc` – Interface 16001, Version 0.9.5, SavedVariables: LeuchtturmDB (kontoweit), SavedVariablesPerCharacter: LeuchtturmCharDB
+- `Leuchtturm.toc` – Interface 16001, Version 0.9.6, SavedVariables: LeuchtturmDB (kontoweit), SavedVariablesPerCharacter: LeuchtturmCharDB
 - `Config.lua` – Charaktere (Name → spieler, klasse, rolle, spec), Leisten-Einträge je Klasse, Moduleinstellungen
 - `Index.lua` – vom Hilfsskript erzeugt (Platzhalter im Repo): Metadaten + Inhalt aller Spielerdateien
 - `Core.lua` – erkennt Charakter/Klasse/Spieler, liest Config, startet Module, Chatbefehle `/ltm`
 - `Wissen.lua` – Berufe-Tabelle, alle Charaktere aller Spieler, Gegenstandsauswertung, Upgrade-Prüfung (`ns.W`)
-- `Module/Leiste.lua` – die Leiste; Arten: buff, waffe, stein, pet, zaehler, munition, proc, befreien, reinigen
+- `Module/Leiste.lua` – die Leiste; Arten: buff, waffe, stein, pet, zaehler, munition, proc, befreien, reinigen, debuff
 - `Module/Daten.lua` – Schritt 1, Datenbasis in `LeuchtturmDB.spieler[Spieler].charaktere["Name-Realm"]`
 - `Module/Beute.lua` – Schritt 2 und 3, Hinweise beim Looten (Rezept, Zutat, Upgrade über Handwerk)
 - `Module/Tooltip.lua` – Schritt 4, „Könnte brauchen“ + bis zu 2 Vergleichs-Tooltips
@@ -29,6 +29,7 @@ Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn mög
 - Rolle statt Spec als Hauptfilter (Tank/Heiler/DD, ohne Angabe = DD).
 - Krieger-Schlachtruf warnt nur im Kampf, alle anderen Einträge auch außerhalb.
 - Klick wirkt auf den Spieler selbst (unit = player), nur Proc-Buttons (Schattenblitz) wirken aufs Ziel (unit = target).
+- v0.9.6: Daniel (09.12.): „ein Timer für demoralisierendes Gebrüll wäre hilfreich“. Beim Krieger heißt es im deutschen Client „Demoralisierender Ruf“ (ID 1160), „Demoralisierendes Gebrüll“ ist der Druide; beide Namen stehen in einem Eintrag in `leiste.alle` mit `nurKlassen = { "WARRIOR", "DRUID" }` (gewirkt wird der bekannte, beide zählen). Neue Leisten-Art `debuff`: nur mit feindlichem Ziel (`UnitExists`, `UnitCanAttack`, nicht `UnitIsDead`, `UnitAffectingCombat` nicht false; gesperrte Werte zählen als ja), Zustand aus `C_UnitAuras.GetAuraDataByIndex("target", i, "HARMFUL")` (beliebige Quelle, längster zählt; eigene Dauer wird gelernt), bei Sperre eigener Timer ab letztem eigenen Cast (Startwert 30 s), verworfen bei Kampfende/Tod. `wann = "kampf"`, `warnenAb = 5`, `lautNach = 3` – bei `debuff` gilt `lautNach` nur für „fehlt“, „läuft aus“ meldet sofort. Ungeprüft: ob Ziel-Debuffs in Forever im Kampf lesbar sind, Dauer in Forever, deutscher Name.
 - v0.9.5: Daniel (08.12.): Läutern schlug ständig an, obwohl nichts zu läutern war. Ursache: v0.9.0 glaubte dem Filter `HARMFUL|RAID` schon, wenn er irgendeinen Eintrag lieferte – in Forever liefert er offenbar auch nicht entfernbare Debuffs. Jetzt: lesbarer Typ entscheidet immer; liefert der Filter lesbar Unpassendes → für die Sitzung abgeschaltet; im Kampf (gesperrt) zählt er nur, wenn er vorher lesbar weniger Einträge als `HARMFUL` lieferte („bestätigt“). Neuer Befehl `/ltm reinigen` (Debuffs beider Filter mit Typ), `/ltm leiste` zeigt den Filterstand. Welcher Debuff den Fehlalarm auslöste, ist unbekannt.
 - v0.9.4: Daniel (08.12.): In Forever verbraucht Richturteil das Siegel **nicht** (Annahme aus v0.8 nach Classic-Regeln war falsch). `verbrauchtDurch` beim Siegel entfernt; das Feld bleibt als allgemeine Möglichkeit im Code. Siegel-Dauer lernt das Addon selbst (Startwert 30 s), tatsächliche Dauer in Forever noch unbekannt.
 - v0.9.3: Daniel (08.12.) meldete, dass „Siegel des Furors“ (neu in Forever, nicht in Classic/Retail) vom Siegel-Button nicht erkannt wird. In die Siegel-Liste aufgenommen (als letztes, damit der Standard-Klick ohne Vorgeschichte Rechtschaffenheit bleibt).
@@ -80,9 +81,11 @@ Paladin Tank, Druide Tank, Priester Heilig; Krieger, Jäger, Magier, Hexenmeiste
 - v0.9.3: Siegel des Furors (+1 Prüfung im Test `paladin`).
 - v0.9.4: Test `paladin` umgestellt (Richturteil lässt Siegel stehen, Meldung nach Auslaufen + 5 s), 17 Prüfungen.
 - v0.9.5: Test `laeutern` mit 20 Prüfungen (Filter liefert Unpassendes, Diagnose).
-- `tests/alle_tests.sh`: 230 Prüfungen, alle bestanden.
+- v0.9.6: Demoralisierender Ruf (Test `gebruell` mit 22 Prüfungen).
+- `tests/alle_tests.sh`: 252 Prüfungen, alle bestanden.
 
 ## Offene Punkte
+0. v0.9.6 ingame prüfen (Guile): Ruf-Button rot bei Gegner ohne Debuff, Restzeit, Weg in `/ltm leiste` (Aura oder eigener Timer), nervt der Ton?
 0. v0.9.2 ingame prüfen (Guile): Stein-Button mit Schwert/Kolben, legt der Klick den Stein auf die Waffe, Faustwaffe (welcher Stein passt wirklich), Restzeit und Warnung.
 0. v0.9.1 ingame prüfen (Mensch, z. B. Guile): erscheint der Button Überlebenswille (deutscher Name?), leuchtet er bei Betäubung und über welchen Weg (`/ltm fessel`, `/ltm leiste`), Fehlalarme bei Furcht/Kopfnuss/Verwandlung?
 0. v0.9.0 ingame prüfen (Paladin): leuchtet Läutern bei Gift/Krankheit/Magie auf dir auch im Kampf (`/ltm leiste` zeigt „Wege: du lesbar/gesperrt“), Gruppenanzeige, Rechtsklick aufs Ziel.

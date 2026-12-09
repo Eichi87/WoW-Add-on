@@ -991,5 +991,110 @@ if rolle == "steine" or rolle == "steinehexer" then
   end
 end
 
+-- Demoralisierender Ruf (Wunsch 09.12.2026: „ein Timer für demoralisierendes Gebrüll“)
+if rolle == "gebruell" then
+  M.spieler = { name = "Guile", realm = "Forever", klasse = "WARRIOR", stufe = 20, sex = 2 }
+  local ids = { ["Demoralisierender Ruf"] = 1160, ["Demoralisierendes Gebrüll"] = 99, ["Schlachtruf"] = 6673 }
+  local namen = {}
+  for n, id in pairs(ids) do namen[id] = n end
+  C_Spell.GetSpellInfo = function(n)
+    local name = type(n) == "number" and namen[n] or (ids[n] and n)
+    if name and name ~= "Demoralisierendes Gebrüll" then return { name = name, iconID = ids[name], spellID = ids[name], castTime = 0 } end
+  end
+  C_Spell.GetSpellName = function(id) return namen[id] end
+  local ziel = { da = false, feind = true, tot = false, kampf = true }
+  local debuffs, gesperrt = {}, false
+  issecretvalue = function(v) return gesperrt and v == "geheim" end
+  UnitExists = function(u) if u == "target" then return ziel.da end return false end
+  UnitCanAttack = function() return ziel.feind end
+  UnitIsDead = function() return ziel.tot end
+  UnitAffectingCombat = function() return ziel.kampf end
+  C_UnitAuras.GetAuraDataByIndex = function(u, i, filter)
+    if u ~= "target" or filter ~= "HARMFUL" then return nil end
+    local d = debuffs[i]
+    if d and gesperrt then return { name = "geheim", expirationTime = "geheim" } end
+    return d
+  end
+  local texte = {}
+  RaidNotice_AddMessage = function(_, t) texte[#texte + 1] = t end
+  M.LadeAddon(addon)
+  Login(); Ausgabe()
+  local uhr
+  for _, f in ipairs(M.alleFrames) do if f.scripts.OnUpdate then uhr = f end end
+  local function Tick(sek) M.Zeitsprung(sek or 0.2); uhr.scripts.OnUpdate(uhr, sek or 0.2) end
+  local function Knopf()
+    for _, f in ipairs(M.alleFrames) do
+      local a = rawget(f, "attr"); if a and a.spell1 == "Demoralisierender Ruf" then return f end
+    end
+  end
+  local function Meldungen() return table.concat(texte, " ") end
+  local function Zeile() local t = Befehl("leiste"); return t:match("Demoralisierender Ruf: [^\n]*") or "" end
+  local k = Knopf()
+  Pruefe(k ~= nil and k.shown, "Krieger: Knopf Demoralisierender Ruf sichtbar")
+  Pruefe(k and k.attr.type1 == "spell", "Klick wirkt den Ruf")
+  Tick(4)
+  Pruefe(Enthaelt(Zeile(), "kein feindliches Ziel"), "ohne Ziel: kein feindliches Ziel")
+
+  -- Ziel außerhalb des Kampfes: keine Warnung
+  ziel.da = true; Tick(4); Tick()
+  Pruefe(Enthaelt(Zeile(), "fehlt auf dem Ziel"), "Ziel ohne Debuff: fehlt")
+  Pruefe(not Enthaelt(Meldungen(), "Demoralisierender Ruf"), "außerhalb des Kampfes keine Warnung")
+
+  -- Kampf: nach 3 s ohne Debuff eine Warnung
+  M.kampf = true; M.Feuer("PLAYER_REGEN_DISABLED"); Tick()
+  Pruefe(not Enthaelt(Meldungen(), "Demoralisierender Ruf"), "im Kampf nicht sofort laut (lautNach 3 s)")
+  for _ = 1, 16 do Tick() end
+  Pruefe(Enthaelt(Meldungen(), "Demoralisierender Ruf fehlt auf dem Ziel!"), "nach 3 s: Warnung fehlt auf dem Ziel")
+
+  -- Ruf gewirkt, Debuffs lesbar: 30 s, Dauer gelernt
+  debuffs = { { name = "Demoralisierender Ruf", expirationTime = GetTime() + 30, duration = 30, sourceUnit = "player" } }
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "a", 1160); Tick()
+  Pruefe(Enthaelt(Zeile(), "auf dem Ziel, noch 30") and Enthaelt(Zeile(), "erkannt über Aura"), "Ruf auf dem Ziel, über Aura erkannt")
+  Pruefe(LeuchtturmCharDB.leiste.dauer["Demoralisierender Ruf"] == 30, "Dauer 30 s gelernt")
+  -- läuft aus: gelb in den letzten 5 s
+  local vorher = #texte
+  for _ = 1, 130 do Tick() end
+  Pruefe(Enthaelt(Zeile(), "auf dem Ziel, noch 4"), "4 s Rest")
+  Pruefe(#texte == vorher + 1 and Enthaelt(Meldungen(), "Demoralisierender Ruf läuft aus!"), "Warnung: läuft aus")
+
+  -- Gebrüll eines Druiden zählt auch
+  debuffs = { { name = "Demoralisierendes Gebrüll", expirationTime = GetTime() + 30, duration = 30, sourceUnit = "party1" } }
+  Tick()
+  Pruefe(Enthaelt(Zeile(), "auf dem Ziel, noch 30"), "Gebrüll eines Druiden zählt mit")
+  Pruefe(LeuchtturmCharDB.leiste.dauer["Demoralisierender Ruf"] == 30, "fremder Debuff ändert die gelernte Dauer nicht")
+
+  -- Zielwechsel auf Gegner ohne Debuff: sofort fehlt
+  debuffs = {}; Tick()
+  Pruefe(Enthaelt(Zeile(), "fehlt auf dem Ziel"), "Zielwechsel: neuer Gegner ohne Debuff")
+
+  -- Forever sperrt Ziel-Debuffs: eigener Timer ab Cast
+  Tick(4)   -- eigener Timer vom ersten Cast ist inzwischen abgelaufen
+  gesperrt = true; debuffs = { { name = "x" } }
+  Tick()
+  Pruefe(Enthaelt(Zeile(), "fehlt auf dem Ziel") and Enthaelt(Zeile(), "eigener Timer"), "gesperrt, kein Cast: fehlt (eigener Timer)")
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "b", 1160); Tick()
+  Pruefe(Enthaelt(Zeile(), "auf dem Ziel, noch 30"), "gesperrt: eigener Timer 30 s ab Cast")
+  for _ = 1, 151 do Tick() end
+  Pruefe(Enthaelt(Zeile(), "fehlt auf dem Ziel"), "eigener Timer abgelaufen: fehlt")
+  -- Freundliches oder totes Ziel: blass
+  ziel.feind = false; Tick()
+  Pruefe(Enthaelt(Zeile(), "kein feindliches Ziel"), "freundliches Ziel: keine Warnung")
+  ziel.feind, ziel.tot = true, true; Tick()
+  Pruefe(Enthaelt(Zeile(), "kein feindliches Ziel"), "totes Ziel: keine Warnung")
+  ziel.tot, ziel.kampf = false, false; Tick()
+  Pruefe(Enthaelt(Zeile(), "kein feindliches Ziel"), "Gegner nicht im Kampf (noch nicht gezogen): keine Warnung")
+  ziel.kampf = true
+  -- Kampfende setzt den eigenen Timer zurück
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "c", 1160); Tick()
+  gesperrt = false; M.kampf = false; M.Feuer("PLAYER_REGEN_ENABLED"); gesperrt = true; Tick()
+  Pruefe(Enthaelt(Zeile(), "fehlt auf dem Ziel"), "nach dem Kampf: eigener Timer verworfen")
+  gesperrt = false
+
+  -- /ltm test
+  debuffs = {}; ziel.da = false
+  Befehl("test"); Tick()
+  Pruefe(Enthaelt(Zeile(), "auf dem Ziel, noch 5") and Enthaelt(Zeile(), "Test"), "/ltm test: Ruf läuft in 5 s aus")
+end
+
 print(("%s: %d Prüfungen bestanden, %d Fehler"):format(rolle, gut, fehler))
 os.exit(fehler == 0 and 0 or 1)
