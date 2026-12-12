@@ -11,6 +11,7 @@
         charaktere = {
           ["Name-Realm"] = {
             name, realm, klasse ("PALADIN"), geschlecht (2 = m, 3 = w),
+            fraktion ("Horde"/"Alliance"), volk ("Scourge"),
             rolle, spec, stufe,
             berufe = {
               [SCHNEIDEREI] = { name, stufe, max, rezepteStand,
@@ -136,6 +137,9 @@ ns:RegistriereModul({
     -- -----------------------------------------------------------------
     local function Grunddaten()
       c.name, c.realm, c.klasse = ctx.name, ctx.realm, ctx.klasse
+      c.fraktion   = W.AktuelleFraktion() or c.fraktion
+      local _, volk = W.Sicher(UnitRace, "player")
+      c.volk       = (type(volk) == "string" and volk) or c.volk
       c.nurLager = (ctx.eintrag and ctx.eintrag.nurLager) and true or nil
       c.geschlecht = W.Sicher(UnitSex, "player") or c.geschlecht
       c.stufe      = W.Sicher(UnitLevel, "player") or c.stufe

@@ -52,7 +52,7 @@ end
 -- Neuester Stand je Spieler (über alle seine Charaktere)
 local function StandJeSpieler()
   local stand = {}
-  for _, e in ipairs(W.AlleCharaktere(true)) do
+  for _, e in ipairs(W.AlleCharaktere(true, true)) do
     local s = stand[e.spieler] or { chars = 0, berufe = 0, rezepte = 0, neuester = 0, quelle = e.quelle }
     s.chars = s.chars + 1
     s.neuester = math.max(s.neuester, e.c.aktualisiert or 0)
@@ -97,7 +97,8 @@ ns:RegistriereModul({
         end
       end
       if ausfuehrlich then
-        for _, e in ipairs(W.AlleCharaktere(true)) do
+        local ich = W.AktuelleFraktion()
+        for _, e in ipairs(W.AlleCharaktere(true, true)) do
           local b = {}
           for _, x in pairs(e.c.berufe or {}) do
             local r = 0
@@ -109,8 +110,12 @@ ns:RegistriereModul({
           local lager = {}
           if e.c.taschenStand then lager[#lager + 1] = "Taschen" end
           lager[#lager + 1] = e.c.bankStand and ("Bank " .. W.Alter(e.c.bankStand)) or "Bank offen – einmal zur Bank"
-          ns.Ausgabe(("  %s%s, Stufe %s: %s – %s | %s"):format(W.Bezeichnung(e),
-            W.NurLager(e.c, e.key) and " [nur Lager]" or "", tostring(e.c.stufe or "?"),
+          local fr
+          if not e.c.fraktion then fr = " [Fraktion offen – einmal einloggen]"
+          elseif ich and e.c.fraktion ~= ich then fr = " [" .. W.FraktionName(e.c.fraktion) .. ", ausgeblendet]"
+          else fr = " [" .. W.FraktionName(e.c.fraktion) .. "]" end
+          ns.Ausgabe(("  %s%s%s, Stufe %s: %s – %s | %s"):format(W.Bezeichnung(e),
+            W.NurLager(e.c, e.key) and " [nur Lager]" or "", fr, tostring(e.c.stufe or "?"),
             #b > 0 and table.concat(b, ", ") or "keine Berufe", W.Alter(e.c.aktualisiert), table.concat(lager, ", ")))
         end
         ns.Ausgabe("Neu laden mit /ltm neu (Spiel liest fremde Daten nur beim Login oder Reload).")

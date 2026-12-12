@@ -107,6 +107,7 @@ end
 function CreateFrame(_, name) return Neu(name) end
 UIParent, WorldFrame = Neu("UIParent"), Neu("WorldFrame")
 GameTooltip, ItemRefTooltip = Neu("GameTooltip"), Neu("ItemRefTooltip")
+ShoppingTooltip1, ShoppingTooltip2 = Neu("ShoppingTooltip1"), Neu("ShoppingTooltip2")
 
 TooltipDataProcessor = { AddTooltipPostCall = function(_, f) M.postcalls[#M.postcalls + 1] = f end }
 
@@ -160,6 +161,8 @@ function UnitName() return M.spieler.name end
 function GetNormalizedRealmName() if M.realmLeer then return nil end return M.spieler.realm end
 function GetRealmName() return M.spieler.realmAnzeige or M.spieler.realm end
 function UnitClass() return M.spieler.klasse, M.spieler.klasse end
+function UnitFactionGroup() return M.spieler.fraktion, M.spieler.fraktion end
+function UnitRace() return M.spieler.volk, M.spieler.volk end
 function UnitLevel() return M.spieler.stufe end
 function UnitSex() return M.spieler.sex end
 function UnitGUID() return "Player-1" end

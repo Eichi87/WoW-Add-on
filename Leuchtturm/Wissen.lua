@@ -99,9 +99,31 @@ function W.NurLager(c, key)
   return c.nurLager == true
 end
 
+-- Fraktion des eingeloggten Charakters ("Horde"/"Alliance") oder nil
+function W.AktuelleFraktion()
+  if not ns.fraktion and UnitFactionGroup then
+    local f = W.Sicher(UnitFactionGroup, "player")
+    if f == "Horde" or f == "Alliance" then ns.fraktion = f end
+  end
+  return ns.fraktion
+end
+
+-- Gehört der Charakter zur selben Fraktion wie der eingeloggte? Unbekannte
+-- Fraktion (alte Daten, die der Charakter beim nächsten Login nachträgt)
+-- zählt mit – sonst verschwände er bis dahin ganz.
+function W.GleicheFraktion(eintrag)
+  local ich, er = W.AktuelleFraktion(), eintrag.c.fraktion
+  return ich == nil or er == nil or ich == er
+end
+
+local FRAKTION_DE = { Horde = "Horde", Alliance = "Allianz" }
+function W.FraktionName(f) return FRAKTION_DE[f] or tostring(f or "unbekannt") end
+
 -- Alle Charaktere aller Spieler. mitLager = true nimmt auch Lager-Charaktere
--- mit (nur für den Vorrat); ausgeschlossene fehlen immer.
-function W.AlleCharaktere(mitLager)
+-- mit (nur für den Vorrat); ausgeschlossene fehlen immer. Charaktere der
+-- anderen Fraktion fehlen (Tauschen, Post und Handel gehen fraktions-
+-- übergreifend nicht), außer mit alleFraktionen = true (Rezeptwissen, /ltm daten).
+function W.AlleCharaktere(mitLager, alleFraktionen)
   local nachKey, liste = {}, {}
   local function Nimm(spielerTabelle, quelle)
     for spieler, sp in pairs(spielerTabelle or {}) do
@@ -117,7 +139,8 @@ function W.AlleCharaktere(mitLager)
   Nimm(LeuchtturmDB and LeuchtturmDB.spieler, "eigen")
   for _, daten in pairs(ns.fremd or {}) do Nimm(daten.spieler, "fremd") end
   for _, e in pairs(nachKey) do
-    if not W.Ausgeschlossen(e.c.name, e.key) and (mitLager or not W.NurLager(e.c, e.key)) then
+    if not W.Ausgeschlossen(e.c.name, e.key) and (mitLager or not W.NurLager(e.c, e.key))
+       and (alleFraktionen or W.GleicheFraktion(e)) then
       liste[#liste + 1] = e
     end
   end
