@@ -1206,5 +1206,77 @@ if rolle == "gebruell" then
   Pruefe(Enthaelt(Zeile(), "auf dem Ziel, noch 5") and Enthaelt(Zeile(), "Test"), "/ltm test: Ruf läuft in 5 s aus")
 end
 
+-- ============================================================================
+-- v0.9.8: Fraktionen trennen, Vergleichs-Tooltips ohne Überlagerung
+if rolle == "fraktion" then
+  M.spieler = { name = "Guile", realm = "Forever", klasse = "WARRIOR", stufe = 20, sex = 2, fraktion = "Alliance", volk = "Human" }
+  local robe = { [5] = { link = M.Link(9001), ruestung = 30, stufeMin = 12 } }
+  LeuchtturmDB = { ich = "Daniel", spieler = {
+    Daniel = { charaktere = { ["Gomez-Forever"] = { name = "Gomez", realm = "Forever", klasse = "WARLOCK", stufe = 23,
+      geschlecht = 2, fraktion = "Alliance", berufe = {}, ausruestung = robe, aktualisiert = time() - 60 } } },
+    Julia = { charaktere = {
+      ["Priestername-Forever"] = { name = "Priestername", realm = "Forever", klasse = "PRIEST", stufe = 15, geschlecht = 3,
+        fraktion = "Horde", berufe = {}, ausruestung = robe, taschen = { [2589] = 10 }, aktualisiert = time() - 60 },
+      -- alter Datenstand ohne Fraktion: zählt, bis der Charakter sich einloggt
+      ["Magiername-Forever"] = { name = "Magiername", realm = "Forever", klasse = "MAGE", stufe = 15, geschlecht = 3,
+        berufe = {}, ausruestung = robe, taschen = { [2589] = 5 }, aktualisiert = time() - 60 } } } } }
+  M.LadeAddon(addon)
+  Login(); Ausgabe()
+  local c = LeuchtturmDB.spieler.Daniel.charaktere["Guile-Forever"]
+  Pruefe(c and c.fraktion == "Alliance" and c.volk == "Human", "Fraktion und Volk des eingeloggten Charakters gespeichert")
+
+  local tt = Tooltip(9005)
+  print(tt)
+  Pruefe(Enthaelt(tt, "Könnte brauchen: Daniels Hexenmeister (Gomez)"), "gleiche Fraktion: Hinweis")
+  Pruefe(not Enthaelt(tt, "Priestername"), "andere Fraktion (Horde): kein Hinweis")
+  Pruefe(Enthaelt(tt, "Julias Magierin (Magiername)"), "Fraktion noch unbekannt: zählt weiter mit")
+  tt = Tooltip(2589)
+  Pruefe(Enthaelt(tt, "Vorrat bei anderen: 5 Stück") and not Enthaelt(tt, "Priestername"), "Vorrat: Horde-Charakter zählt nicht")
+  local t = Befehl("daten")
+  print(t)
+  Pruefe(Enthaelt(t, "(Priestername) [Horde, ausgeblendet]"), "/ltm daten: Horde-Charakter gekennzeichnet")
+  Pruefe(Enthaelt(t, "(Magiername) [Fraktion offen"), "/ltm daten: fehlende Fraktion gekennzeichnet")
+  Pruefe(Enthaelt(t, "(Gomez) [Allianz]"), "/ltm daten: gleiche Fraktion")
+  Pruefe(Enthaelt(t, "Julia: 2 Charakter(e)"), "/ltm daten zählt alle Fraktionen")
+
+  -- Doppelter Aufruf ohne Leeren: keine doppelten Zeilen
+  tt = Tooltip(9005)
+  local vorher = GameTooltip:NumLines()
+  for _, pc in ipairs(M.postcalls) do pc(GameTooltip) end
+  Pruefe(GameTooltip:NumLines() == vorher, "zweiter Aufruf fügt keine Zeilen doppelt an")
+  GameTooltip:ClearLines(); GameTooltip:SetHyperlink(M.Link(9005))
+  Pruefe(GameTooltip:NumLines() == vorher, "neu aufgebauter Tooltip bekommt die Zeilen wieder")
+
+  -- Anordnung: nie über GameTooltip oder Blizzards Vergleich (Shift)
+  local V1, V2 = LeuchtturmVergleich1, LeuchtturmVergleich2
+  for _, f in ipairs({ V1, V2 }) do
+    f.GetWidth = function() return 250 end
+    f.SetPoint = function(self, p, rel, rp) self.anker = { p, rel, rp } end
+  end
+  UIParent.GetRight = function() return 1920 end
+  local function Geo(f, l, r) f.GetLeft = function() return l end; f.GetRight = function() return r end end
+  -- GameTooltip rechts am Rand, Blizzards Vergleich links daneben
+  GameTooltip.shown = true; Geo(GameTooltip, 1500, 1800)
+  ShoppingTooltip1.shown = false
+  tt = Tooltip(9005)
+  ShoppingTooltip1.shown = true; Geo(ShoppingTooltip1, 1200, 1500); ShoppingTooltip1.scripts.OnShow(ShoppingTooltip1); M.Timer()
+  Pruefe(V1.shown and V2.shown, "zwei Vergleichs-Tooltips")
+  Pruefe(V1.anker[1] == "TOPRIGHT" and V1.anker[2] == ShoppingTooltip1 and V1.anker[3] == "TOPLEFT",
+    "rechts kein Platz: links neben Blizzards Vergleich")
+  Pruefe(V2.anker[1] == "TOPRIGHT" and V2.anker[2] == V1, "zweiter schließt links an den ersten an")
+  -- GameTooltip links, Blizzards Vergleich rechts daneben
+  Geo(GameTooltip, 100, 400); Geo(ShoppingTooltip1, 400, 700)
+  ShoppingTooltip1.scripts.OnShow(ShoppingTooltip1); M.Timer()
+  Pruefe(V1.anker[1] == "TOPLEFT" and V1.anker[2] == ShoppingTooltip1 and V1.anker[3] == "TOPRIGHT",
+    "Platz rechts: rechts neben Blizzards Vergleich")
+  Pruefe(V2.anker[1] == "TOPLEFT" and V2.anker[2] == V1, "zweiter schließt rechts an den ersten an")
+  -- Shift losgelassen: rücken an den GameTooltip heran
+  ShoppingTooltip1:Hide(); M.Timer()
+  Pruefe(V1.anker[2] == GameTooltip and V1.anker[1] == "TOPLEFT", "ohne Blizzards Vergleich: direkt rechts am Tooltip")
+  -- GameTooltip zeigt etwas anderes: unsere verschwinden
+  if GameTooltip.scripts.OnTooltipCleared then GameTooltip.scripts.OnTooltipCleared(GameTooltip) end
+  Pruefe(not V1.shown and not V2.shown, "Tooltip geleert: Vergleichs-Tooltips weg")
+end
+
 print(("%s: %d Prüfungen bestanden, %d Fehler"):format(rolle, gut, fehler))
 os.exit(fehler == 0 and 0 or 1)

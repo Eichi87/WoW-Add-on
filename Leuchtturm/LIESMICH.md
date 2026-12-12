@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.9.7)
+# Leuchtturm – Addon für WoW: Forever (v0.9.8)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -154,8 +154,9 @@ Waffen: Ein Zweihänder belegt beide Hände (dann keine Hinweise für Nebenhand,
 eine Einhandwaffe kommt nur bei Beidhändern (Krieger/Jäger ab 20, Schurke ab 10) in die Nebenhand.
 Gebundene Gegenstände (seelengebunden, beim Aufheben gebunden, Quest) bekommen keine Zeilen.
 Das deutlichste Upgrade steht oben, höchstens 4 Zeilen; für die ersten zwei öffnet sich der getragene
-Gegenstand als Vergleichs-Tooltip daneben. Der gerade gespielte Charakter fehlt dort – für ihn vergleicht das
-Spiel selbst (Shift). Bei Materialien und Rezepten steht im Tooltip außerdem der **Vorrat** der anderen
+Gegenstand als Vergleichs-Tooltip daneben – immer neben dem ganzen Block aus Tooltip und Blizzards
+eigenem Vergleich (Shift), auf der Seite mit genug Platz, nie darüber (seit v0.9.8). Der gerade gespielte
+Charakter fehlt dort – für ihn vergleicht das Spiel selbst (Shift). Bei Materialien und Rezepten steht im Tooltip außerdem der **Vorrat** der anderen
 Charaktere, z. B.
 ```
 Vorrat bei anderen: 18 Stück
@@ -163,8 +164,14 @@ Vorrat bei anderen: 18 Stück
    Guile: 6 im Inventar
 ```
 
+**Horde und Allianz** (seit v0.9.8): Hinweise, Vorrat und Materialbestand zählen nur Charaktere
+deiner Fraktion – mit der anderen Fraktion kann man nicht handeln oder Post tauschen. Jeder Charakter
+merkt sich seine Fraktion beim Login; bis dahin zählt er wie bisher mit. `/ltm daten` zeigt alle
+Charaktere mit `[Allianz]`/`[Horde]`, die ausgeblendeten mit „ausgeblendet", noch unbekannte mit
+„Fraktion offen – einmal einloggen". Welche Rezepte es gibt, gilt weiter über alle Fraktionen.
+
 **Rezepte im Tooltip** zeigen zusätzlich ihre Materialien und wer wie viel davon hat (alle Charaktere
-inklusive dir und den Bankcharakteren, Taschen + Bank), grün wenn genug da ist, sonst rot:
+deiner Fraktion inklusive dir und den Bankcharakteren, Taschen + Bank), grün wenn genug da ist, sonst rot:
 ```
 Materialien je Herstellung (Bestand/benötigt):
    Kupferbarren 14/8: Bankie 10, Guile 4

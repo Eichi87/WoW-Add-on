@@ -33,7 +33,7 @@ ns.Tooltip = T
 function T.RezeptDaten(info)
   local r = info.rezept
   if not r then return nil end
-  for _, e in ipairs(W.AlleCharaktere(true)) do
+  for _, e in ipairs(W.AlleCharaktere(true, true)) do
     local b = r.beruf and e.c.berufe and e.c.berufe[r.beruf]
     local rz = b and b.rezepte and b.rezepte[r.name]
     if rz then return rz end
@@ -151,7 +151,7 @@ end
 -- Wird der Gegenstand in irgendeinem gespeicherten Rezept gebraucht?
 function T.IstZutat(itemID)
   if not itemID then return false end
-  for _, e in ipairs(W.AlleCharaktere(true)) do
+  for _, e in ipairs(W.AlleCharaktere(true, true)) do
     for _, b in pairs(e.c.berufe or {}) do
       for _, rz in pairs(b.rezepte or {}) do
         if rz.zutaten and rz.zutaten[itemID] then return true end
@@ -198,14 +198,62 @@ ns:RegistriereModul({
       for _, tt in ipairs(vergleich) do tt:Hide() end
     end
 
+    -- Bildschirm-Kante eines Frames (unabhängig von seiner Skalierung)
+    local function Kante(f, rechts)
+      if not (f and f:IsShown()) then return nil end
+      local v = rechts and f:GetRight() or f:GetLeft()
+      if type(v) ~= "number" then return nil end
+      return v * (f.GetEffectiveScale and f:GetEffectiveScale() or 1)
+    end
+
+    -- Unsere Vergleichs-Tooltips neben den ganzen Block setzen: GameTooltip
+    -- plus Blizzards Vergleichs-Tooltips (Shift), egal auf welcher Seite
+    -- die stehen. Alle auf dieselbe Seite, nebeneinander, nie darüber.
+    local function Anordnen()
+      local gezeigt = {}
+      for _, tt in ipairs(vergleich) do if tt:IsShown() then gezeigt[#gezeigt + 1] = tt end end
+      if #gezeigt == 0 or not GameTooltip:IsShown() then return end
+      local links, rechts, linksF, rechtsF
+      for _, f in ipairs({ GameTooltip, _G.ShoppingTooltip1, _G.ShoppingTooltip2, _G.ShoppingTooltip3 }) do
+        local l, r = Kante(f, false), Kante(f, true)
+        if l and (not links or l < links) then links, linksF = l, f end
+        if r and (not rechts or r > rechts) then rechts, rechtsF = r, f end
+      end
+      local nachRechts, anker = true, rechtsF or GameTooltip
+      if links and rechts then
+        local breite = 0
+        for _, tt in ipairs(gezeigt) do
+          breite = breite + ((tt:GetWidth() or 0) + 4) * (tt.GetEffectiveScale and tt:GetEffectiveScale() or 1)
+        end
+        local schirm = (UIParent:GetRight() or 0) * (UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1)
+        if rechts + breite > schirm and (links - breite >= 0 or links > schirm - rechts) then
+          nachRechts, anker = false, linksF
+        end
+      end
+      for _, tt in ipairs(gezeigt) do
+        tt:ClearAllPoints()
+        if nachRechts then tt:SetPoint("TOPLEFT", anker, "TOPRIGHT", 4, 0)
+        else tt:SetPoint("TOPRIGHT", anker, "TOPLEFT", -4, 0) end
+        anker = tt
+      end
+    end
+    local function SpaeterAnordnen()
+      Anordnen()
+      -- Blizzard setzt seine Vergleichs-Tooltips erst nach uns; Kanten
+      -- frisch gesetzter Frames stehen erst im nächsten Bild fest
+      if C_Timer and C_Timer.After then C_Timer.After(0, Anordnen) end
+    end
+    for _, n in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2", "ShoppingTooltip3" }) do
+      local st = _G[n]
+      if st and st.HookScript then
+        st:HookScript("OnShow", SpaeterAnordnen)
+        st:HookScript("OnHide", SpaeterAnordnen)
+      end
+    end
+
     local function ZeigeVergleich(tooltip, liste)
       VergleichAus()
       if tooltip ~= GameTooltip then return end
-      local anker = tooltip
-      for _, n in ipairs({ "ShoppingTooltip2", "ShoppingTooltip1" }) do
-        local st = _G[n]
-        if st and st:IsShown() then anker = st break end
-      end
       local n = 0
       for _, k in ipairs(liste) do
         if n >= #vergleich then break end
@@ -214,23 +262,27 @@ ns:RegistriereModul({
           local tt = vergleich[n]
           tt:SetOwner(tooltip, "ANCHOR_NONE")
           tt:ClearAllPoints()
-          local rechtsFrei = (anker:GetRight() or 0) + 300 < (UIParent:GetRight() or 1920)
-          if rechtsFrei then tt:SetPoint("TOPLEFT", anker, "TOPRIGHT", 4, 0)
-          else tt:SetPoint("TOPRIGHT", anker, "TOPLEFT", -4, 0) end
+          tt:SetPoint("TOPLEFT", tooltip, "TOPRIGHT", 4, 0)
           if pcall(tt.SetHyperlink, tt, k.getragen.link) then
             tt:AddLine(" ")
             tt:AddLine("Getragen von " .. W.Bezeichnung(k.eintrag), 0.31, 0.76, 0.97)
             tt:Show()
-            anker = tt
           else
             tt:Hide(); n = n - 1
           end
         end
       end
+      if n > 0 then SpaeterAnordnen() end
+    end
+
+    -- Schon ergänzt? Gleicher Gegenstand und unsere Zeilen noch da (das Spiel
+    -- ruft die Tooltip-Funktionen teils mehrfach ohne Leeren auf)
+    local function SchonErgaenzt(tooltip, link)
+      return tooltip.leuchtturmFertig == link and tooltip.leuchtturmZeilen == (tooltip.NumLines and tooltip:NumLines())
     end
 
     local function Ergaenze(tooltip, link)
-      if not link or tooltip.leuchtturmFertig == link then return end
+      if not link or SchonErgaenzt(tooltip, link) then return end
       tooltip.leuchtturmFertig = link
       local info = W.ItemInfo(link)
       if not info then return end
@@ -286,14 +338,17 @@ ns:RegistriereModul({
       local ok, _, link = pcall(tooltip.GetItem, tooltip)
       if not ok or ns.IstGeheim(link) then return end
       pcall(Ergaenze, tooltip, link)
+      -- Zeilenzahl nach unserer Ergänzung merken (auch nach einem Fehler, sonst
+      -- kämen die Zeilen bei jedem Aufruf ein weiteres Mal dazu)
+      if tooltip.leuchtturmFertig == link then tooltip.leuchtturmZeilen = tooltip:NumLines() end
     end
 
     -- Moderne Tooltip-API (Mainline) oder klassischer Hook
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-      TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip)
-        tooltip.leuchtturmFertig = nil
-        Verarbeite(tooltip)
-      end)
+      TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, Verarbeite)
+      for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
+        if tt then tt:HookScript("OnTooltipCleared", function(self) self.leuchtturmFertig = nil end) end
+      end
     else
       for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
         if tt then
@@ -303,5 +358,7 @@ ns:RegistriereModul({
       end
     end
     GameTooltip:HookScript("OnHide", VergleichAus)
+    -- GameTooltip zeigt etwas anderes (Einheit, Zauber): unsere weg
+    GameTooltip:HookScript("OnTooltipCleared", VergleichAus)
   end,
 })
