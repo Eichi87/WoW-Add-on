@@ -30,7 +30,8 @@
                   "munition" (angelegte Munition),
                   "proc" (kurzer Proc, z. B. Schattentrance – leuchtet violett),
                   "befreien" (Volksfähigkeit gegen Kontrollverlust, z. B.
-                  Entfesselungskünstler, Überlebenswille – leuchtet türkis),
+                  Entfesselungskünstler, Überlebenswille, Wille der
+                  Verlassenen – leuchtet türkis),
                   "debuff" (eigener Debuff auf dem feindlichen Ziel, z. B.
                   Demoralisierender Ruf – rot, wenn er auf dem Ziel fehlt),
                   "reinigen" (Debuff entfernen, z. B. Läutern – leuchtet grün,
@@ -70,11 +71,13 @@
                   bester zuerst): { scharf = { … }, stumpf = { … } }.
                   Ohne Angabe: Verdichteter bis Rauer Wetz- bzw. Gewichtsstein.
      voelker    : optional, z. B. { "Gnome" } – nur bei diesem Volk (englischer
-                  Volksname des Spiels: Human, Dwarf, NightElf, Gnome, Orc, ...)
+                  Volksname des Spiels: Human, Dwarf, NightElf, Gnome, Orc,
+                  Scourge (= Untote), ...)
      abklingzeit: nur "befreien": Startwert in Sekunden (lernt das Addon selbst)
      gegen      : nur "befreien": Arten des Kontrollverlusts, gegen die die
                   Fähigkeit hilft: "ROOT" (Wurzeln), "SNARE" (Verlangsamung),
-                  "STUN" (Betäubung). Ohne Angabe: { "ROOT", "SNARE" }
+                  "STUN" (Betäubung), "FEAR" (Furcht), "CHARM" (Bezauberung),
+                  "SLEEP" (Schlaf). Ohne Angabe: { "ROOT", "SNARE" }
      typen      : nur "reinigen": je Zauber die Debuff-Typen, die er entfernt
                   ("Magic", "Poison", "Disease", "Curse")
      gruppe     : nur "reinigen": false = nur auf dich achten, nicht auf die Gruppe
@@ -147,6 +150,14 @@ Leuchtturm_Config = {
           voelker = { "Human" }, gegen = { "STUN" }, abklingzeit = 180,
           debuffs = { "Hammer der Gerechtigkeit", "Nierenhieb", "Fieser Trick", "Erschütternder Schlag",
                       "Hieb", "Anspringen", "Kriegsdonner", "Betäubung", "Betäubt" } },
+        -- Untoter: leuchtet türkis, wenn du verängstigt, bezaubert oder im
+        -- Schlaf bist und Wille der Verlassenen bereit ist (2 min Abklingzeit).
+        { art = "befreien", titel = "Wille der Verlassenen",
+          zauber = { "Wille der Verlassenen", "Will of the Forsaken" },
+          voelker = { "Scourge", "Undead" }, gegen = { "FEAR", "CHARM", "SLEEP" }, abklingzeit = 120,
+          debuffs = { "Furcht", "Psychischer Schrei", "Schreckensgeheul", "Einschüchternder Ruf",
+                      "Verführung", "Gedankenkontrolle", "Winterschlaf", "Stich des Flügeldrachen",
+                      "Schlaf", "Untote vertreiben", "Panik" } },
         -- Wetz-/Gewichtsstein: passend zur Waffe (Klinge = Wetzstein, stumpf =
         -- Gewichtsstein). Button nur, wenn ein passender Stein in den Taschen ist;
         -- Klick benutzt den besten davon auf die Waffe. Nebenhand nur mit Waffe dort.
