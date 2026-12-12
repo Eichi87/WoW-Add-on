@@ -1,4 +1,4 @@
-# Leuchtturm – Addon für WoW: Forever (v0.9.6)
+# Leuchtturm – Addon für WoW: Forever (v0.9.7)
 
 Zwei Teile:
 - **Klassen-Leiste** (seit v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber.
@@ -30,8 +30,8 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
 |------------------|-------------------------------------------------------------------|
 | `/ltm`           | erkannter Charakter, Klasse, Rolle, Spec, aktive Module, Befehle  |
 | `/ltm leiste`    | alle Einträge der Leiste und Status (zeigt auch falsche Namen)    |
-| `/ltm test`      | Warnungen der Leiste durchspielen (Buffs und Demoralisierender Ruf laufen in 5 s aus, Procs leuchten 10 s, Entfesselungskünstler/Überlebenswille 8 s) |
-| `/ltm fessel`    | Protokoll an/aus: jede Erkennung von Wurzeln/Verlangsamung/Betäubung erscheint im Chat |
+| `/ltm test`      | Warnungen der Leiste durchspielen (Buffs und Demoralisierender Ruf laufen in 5 s aus, Procs leuchten 10 s, Entfesselungskünstler/Überlebenswille/Wille der Verlassenen 8 s) |
+| `/ltm fessel`    | Protokoll an/aus: jede Erkennung von Wurzeln/Verlangsamung/Betäubung/Furcht erscheint im Chat |
 | `/ltm verschieben` | Leiste entsperren: ziehen = verschieben, Mausrad = Größe; nochmal eingeben = fertig |
 | `/ltm groesse 80` | Größe der Leiste in Prozent (50–250)                            |
 | `/ltm reset`     | Leiste zurück in die Bildschirmmitte, Größe 100 %                 |
@@ -116,6 +116,15 @@ Klasse anzeigt, steht ebenfalls dort. Unter `module` lässt sich jedes Modul abs
   Kontrollverlust-Meldung des Spiels (Art Betäubung), bekannte Debuff-Namen (Hammer der Gerechtigkeit,
   Nierenhieb, Fieser Trick …, nur außerhalb der Kampfsperre) und, falls das Spiel die Art sperrt,
   „keine Kontrolle über die Figur und Stillstand“. Andere Völker sehen den Button nicht.
+- **Untote: Wille der Verlassenen** (seit v0.9.7, für jede Klasse). Bist du **verängstigt, bezaubert
+  oder im Schlaf** und ist die Volksfähigkeit bereit, leuchtet ihr Button türkis, dazu dieselbe Glocke
+  und z. B. „Furcht: Wille der Verlassenen – klicken!". In Forever hebt sie genau diese drei Effekte auf
+  (Abklingzeit ca. 2 min, das Addon liest bzw. lernt sie). Betäubung, Wurzeln und Verlangsamung meldet
+  der Button nicht. Erkannt wird über die Kontrollverlust-Meldung des Spiels (Furcht, Bezauberung,
+  Schlaf), bekannte Debuff-Namen (Furcht, Psychischer Schrei, Schreckensgeheul, Verführung,
+  Gedankenkontrolle, Winterschlaf …, nur außerhalb der Kampfsperre) und, falls das Spiel die Art
+  sperrt, „keine Kontrolle über die Figur, aber sie läuft“ (typisch für Furcht; nicht auf dem
+  Flugpfad). Schlaf bei gesperrter Art erkennt nur die Debuff-Liste. Andere Völker sehen den Button nicht.
 
 ## Hinweissystem
 **Was gespeichert wird** (bei Login, Logout, jedem Ausrüstungswechsel, Stufen- und Skill-Änderung):

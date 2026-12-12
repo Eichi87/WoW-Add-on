@@ -815,6 +815,116 @@ if rolle == "mensch" then
 end
 
 -- ============================================================================
+-- Untoter: Wille der Verlassenen bei Furcht/Bezauberung/Schlaf (Wunsch 11.12.2026)
+if rolle == "untot" then
+  M.spieler = { name = "Guile", realm = "Forever", klasse = "WARRIOR", stufe = 20, sex = 2 }
+  UnitRace = function() return "Untoter", "Scourge" end
+  local alt = C_Spell.GetSpellInfo
+  C_Spell.GetSpellInfo = function(n)
+    if n == "Wille der Verlassenen" or n == 7744 then return { name = "Wille der Verlassenen", iconID = 136187, spellID = 7744, castTime = 0 } end
+    if n == "Überlebenswille" then return { name = n, iconID = 1, spellID = 1259718 } end
+    return alt(n)
+  end
+  local altName = C_Spell.GetSpellName
+  C_Spell.GetSpellName = function(id) if id == 7744 then return "Wille der Verlassenen" end return altName and altName(id) end
+  local tempo, lauf = 7, 7
+  GetUnitSpeed = function() return tempo, lauf, 7, 4.7 end
+  local loc, locGesperrt = {}, false
+  C_LossOfControl = {
+    GetActiveLossOfControlDataCount = function() return #loc end,
+    GetActiveLossOfControlData = function(i) return { locType = loc[i] } end,
+  }
+  issecretvalue = function(v) return locGesperrt and (v == "STUN" or v == "FEAR" or v == "CHARM") end
+  local voll, taxi = true, false
+  HasFullControl = function() return voll end
+  UnitOnTaxi = function() return taxi end
+  local debuffs, gesperrt = {}, false
+  C_UnitAuras.GetAuraDataByIndex = function(_, i, filter)
+    if filter == "HARMFUL" and debuffs[i] then return { name = debuffs[i] } end
+  end
+  C_Secrets = { ShouldAurasBeSecret = function() return gesperrt end }
+  local cd = nil
+  C_Spell.GetSpellCooldown = function() if cd == "gesperrt" then return nil end return cd or { startTime = 0, duration = 0 } end
+  local toene, texte = {}, {}
+  PlaySound = function(id) toene[#toene + 1] = id end
+  RaidNotice_AddMessage = function(_, t) texte[#texte + 1] = t end
+  M.LadeAddon(addon)
+  Login(); Ausgabe()
+  local uhr
+  for _, f in ipairs(M.alleFrames) do if f.scripts.OnUpdate then uhr = f end end
+  local function Tick(sek) M.Zeitsprung(sek or 0.2); uhr.scripts.OnUpdate(uhr, sek or 0.2) end
+  local knopf, mensch
+  for _, f in ipairs(M.alleFrames) do
+    local a = rawget(f, "attr")
+    if a and a.spell1 == "Wille der Verlassenen" then knopf = f end
+    if a and a.spell1 == "Überlebenswille" then mensch = f end
+  end
+  Pruefe(knopf ~= nil and knopf.shown, "Untoter: Knopf Wille der Verlassenen")
+  Pruefe(mensch == nil or not mensch.shown, "Untoter: kein Überlebenswille")
+  Pruefe(knopf and knopf.attr.unit == "player" and knopf.attr.type1 == "spell", "Klick wirkt Wille der Verlassenen")
+  local function Meldungen() return table.concat(texte, " ") end
+  Tick(4)
+  local t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "Wille der Verlassenen: frei, bereit"), "/ltm leiste: frei und bereit")
+  Pruefe(Enthaelt(t, "Steuerung lesbar") and not Enthaelt(t, "Tastendruck") and not Enthaelt(t, "Tempo"), "Diagnose zeigt Weg Steuerung")
+  Befehl("fessel")
+
+  -- 1) Betäubung, Wurzeln, Verlangsamung zählen nicht
+  M.kampf = true; M.Feuer("PLAYER_REGEN_DISABLED"); gesperrt = true
+  loc = { "STUN" }; voll = false; tempo = 0; Tick(); Tick(0.5)
+  Pruefe(Enthaelt(Befehl("leiste"), "Wille der Verlassenen: frei"), "Betäubung: kein Alarm")
+  loc = { "ROOT" }; voll = true; Tick(); lauf = 3.5; Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Wille der Verlassenen: frei"), "Wurzeln/Verlangsamung: kein Alarm")
+  loc = {}; tempo, lauf = 7, 7; Tick()
+
+  -- 2) Furcht über Kontrollverlust
+  loc = { "FEAR" }; voll = false; M.Feuer("LOSS_OF_CONTROL_ADDED"); Tick()
+  t = Ausgabe()
+  Pruefe(Enthaelt(Meldungen(), "Furcht: Wille der Verlassenen – klicken!"), "Furcht: Bildschirmtext")
+  Pruefe(Enthaelt(t, "Furcht erkannt über Kontrollverlust (FEAR)"), "Protokoll nennt Kontrollverlust")
+  Pruefe(toene[#toene] == 8960, "Furcht: Bereitschaftscheck-Ton")
+  loc = {}; voll = true; Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Wille der Verlassenen: frei"), "Furcht vorbei: frei")
+  loc = { "FEAR_MECHANIC" }; Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "erkannt über Kontrollverlust"), "FEAR_MECHANIC zählt auch")
+  loc = { "CHARM" }; Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Bezauberung"), "Bezauberung erkannt")
+  loc = { "SLEEP" }; Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Schlaf"), "Schlaf erkannt")
+  loc = {}; Tick()
+
+  -- 3) Kontrollverlust gesperrt: Weg Steuerung (keine Kontrolle, Figur läuft)
+  locGesperrt = true; loc = { "FEAR" }; voll = false; tempo = 7; Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Wille der Verlassenen: frei"), "Steuerung: wartet kurz")
+  Tick(0.4)
+  t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "Furcht") and Enthaelt(t, "erkannt über Steuerung"), "Furcht über Steuerung erkannt")
+  loc = { "STUN" }; tempo = 0; Tick(); Tick(0.5)
+  Pruefe(Enthaelt(Befehl("leiste"), "Wille der Verlassenen: frei"), "gesperrt, ohne Kontrolle, Stillstand (Betäubung): kein Alarm")
+  loc = {}; voll = false; tempo = 7; taxi = true; Tick(); Tick(0.5)
+  Pruefe(Enthaelt(Befehl("leiste"), "Wille der Verlassenen: frei"), "Flugpfad: kein Alarm")
+  taxi = false; voll = true; Tick()
+
+  -- 4) Klick: Abklingzeit 2 min geschätzt
+  cd = "gesperrt"
+  M.Feuer("UNIT_SPELLCAST_SUCCEEDED", "player", "z", 7744); Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "Abklingzeit noch 2m (geschätzt)"), "nach dem Wirken: Abklingzeit 120 s geschätzt")
+  local vorher = #texte
+  loc = { "FEAR" }; voll = false; Tick(); Tick(0.5)
+  Pruefe(#texte == vorher, "verängstigt, aber Abklingzeit: keine Meldung")
+  loc = {}; voll = true; locGesperrt = false; Tick(121); Tick()
+  Pruefe(Enthaelt(Befehl("leiste"), "frei, bereit"), "Abklingzeit abgelaufen: bereit")
+
+  -- 5) außerhalb der Sperre: Debuff nach Namen
+  M.kampf = false; M.Feuer("PLAYER_REGEN_ENABLED"); gesperrt = false
+  debuffs = { "Psychischer Schrei" }; Tick()
+  t = Befehl("leiste")
+  Pruefe(Enthaelt(t, "Furcht") and Enthaelt(t, "erkannt über Debuff"), "Debuff Psychischer Schrei erkannt")
+  debuffs = {}; Tick()
+  Befehl("fessel")
+end
+
+-- ============================================================================
 -- Kein Gnom: kein Knopf, obwohl der Eintrag für alle Klassen gilt
 if rolle == "keingnom" then
   M.spieler = { name = "Guile", realm = "Forever", klasse = "WARRIOR", stufe = 20, sex = 2 }

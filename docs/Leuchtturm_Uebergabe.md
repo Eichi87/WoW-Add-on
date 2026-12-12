@@ -1,4 +1,4 @@
-# Leuchtturm – Übergabe (Stand 09.12.2026, v0.9.6)
+# Leuchtturm – Übergabe (Stand 12.12.2026, v0.9.7)
 
 Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn möglich).
 - Klassen-Leiste (v0.3): erinnert an fehlende/auslaufende Buffs und Ressourcen, Klick wirkt den Zauber, keine Automatisierung.
@@ -11,7 +11,7 @@ Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn mög
 - Ein Addon darf keine Netzwerkverbindungen aufbauen, keine Dateien lesen und nur seine eigenen gespeicherten Variablen schreiben. Lua-Dateien werden nur beim Login/Reload geladen, und nur die in der .toc. Darum läuft der Abgleich über ein Python-Hilfsskript, das `Index.lua` erzeugt.
 
 ## Aufbau
-- `Leuchtturm.toc` – Interface 16001, Version 0.9.6, SavedVariables: LeuchtturmDB (kontoweit), SavedVariablesPerCharacter: LeuchtturmCharDB
+- `Leuchtturm.toc` – Interface 16001, Version 0.9.7, SavedVariables: LeuchtturmDB (kontoweit), SavedVariablesPerCharacter: LeuchtturmCharDB
 - `Config.lua` – Charaktere (Name → spieler, klasse, rolle, spec), Leisten-Einträge je Klasse, Moduleinstellungen
 - `Index.lua` – vom Hilfsskript erzeugt (Platzhalter im Repo): Metadaten + Inhalt aller Spielerdateien
 - `Core.lua` – erkennt Charakter/Klasse/Spieler, liest Config, startet Module, Chatbefehle `/ltm`
@@ -29,6 +29,7 @@ Eigenes WoW-Forever-Addon für Daniel und Julia (weitere Spieler wie Björn mög
 - Rolle statt Spec als Hauptfilter (Tank/Heiler/DD, ohne Angabe = DD).
 - Krieger-Schlachtruf warnt nur im Kampf, alle anderen Einträge auch außerhalb.
 - Klick wirkt auf den Spieler selbst (unit = player), nur Proc-Buttons (Schattenblitz) wirken aufs Ziel (unit = target).
+- v0.9.7: Daniel (11.12.): „Wille der Verlassenen für die Untoten muss auch rein“. Laut Warcraft Tavern entfernt Wille der Verlassenen (ID 7744) in Forever Bezauberung, Furcht und Schlaf (statt Immunität wie in Classic); Abklingzeit dort nicht genannt, Startwert 120 s (Classic), wird gelesen/gelernt. Dritter `befreien`-Eintrag in `leiste.alle` mit `voelker = { "Scourge", "Undead" }` (englischer Volks-Dateiname der Untoten ist „Scourge“) und `gegen = { "FEAR", "CHARM", "SLEEP" }` (FEAR schließt FEAR_MECHANIC ein; „SLEEP“ als locType ist geraten, schadet nicht). Neuer Weg 6 „Steuerung“ nur bei FEAR/CHARM: `HasFullControl()` false + Geschwindigkeit > 0 für ≥ 0,3 s, nur wenn `C_LossOfControl` die Art nicht lesbar liefert, nicht bei `UnitOnTaxi`. Schlaf bei gesperrter Art lässt sich nicht von Betäubung unterscheiden (beides Stillstand) und wird dann nur über die Debuff-Liste erkannt. Debuff-Treffer heißt je nach `gegen` „Gefesselt“/„Betäubung“/„Furcht“. Ungeprüft: deutscher Zaubername, Debuff-Namen, Abklingzeit in Forever, ob Furcht im Kampf über Kontrollverlust lesbar ist.
 - v0.9.6: Daniel (09.12.): „ein Timer für demoralisierendes Gebrüll wäre hilfreich“. Beim Krieger heißt es im deutschen Client „Demoralisierender Ruf“ (ID 1160), „Demoralisierendes Gebrüll“ ist der Druide; beide Namen stehen in einem Eintrag in `leiste.alle` mit `nurKlassen = { "WARRIOR", "DRUID" }` (gewirkt wird der bekannte, beide zählen). Neue Leisten-Art `debuff`: nur mit feindlichem Ziel (`UnitExists`, `UnitCanAttack`, nicht `UnitIsDead`, `UnitAffectingCombat` nicht false; gesperrte Werte zählen als ja), Zustand aus `C_UnitAuras.GetAuraDataByIndex("target", i, "HARMFUL")` (beliebige Quelle, längster zählt; eigene Dauer wird gelernt), bei Sperre eigener Timer ab letztem eigenen Cast (Startwert 30 s), verworfen bei Kampfende/Tod. `wann = "kampf"`, `warnenAb = 5`, `lautNach = 3` – bei `debuff` gilt `lautNach` nur für „fehlt“, „läuft aus“ meldet sofort. Ungeprüft: ob Ziel-Debuffs in Forever im Kampf lesbar sind, Dauer in Forever, deutscher Name.
 - v0.9.5: Daniel (08.12.): Läutern schlug ständig an, obwohl nichts zu läutern war. Ursache: v0.9.0 glaubte dem Filter `HARMFUL|RAID` schon, wenn er irgendeinen Eintrag lieferte – in Forever liefert er offenbar auch nicht entfernbare Debuffs. Jetzt: lesbarer Typ entscheidet immer; liefert der Filter lesbar Unpassendes → für die Sitzung abgeschaltet; im Kampf (gesperrt) zählt er nur, wenn er vorher lesbar weniger Einträge als `HARMFUL` lieferte („bestätigt“). Neuer Befehl `/ltm reinigen` (Debuffs beider Filter mit Typ), `/ltm leiste` zeigt den Filterstand. Welcher Debuff den Fehlalarm auslöste, ist unbekannt.
 - v0.9.4: Daniel (08.12.): In Forever verbraucht Richturteil das Siegel **nicht** (Annahme aus v0.8 nach Classic-Regeln war falsch). `verbrauchtDurch` beim Siegel entfernt; das Feld bleibt als allgemeine Möglichkeit im Code. Siegel-Dauer lernt das Addon selbst (Startwert 30 s), tatsächliche Dauer in Forever noch unbekannt.
@@ -82,9 +83,11 @@ Paladin Tank, Druide Tank, Priester Heilig; Krieger, Jäger, Magier, Hexenmeiste
 - v0.9.4: Test `paladin` umgestellt (Richturteil lässt Siegel stehen, Meldung nach Auslaufen + 5 s), 17 Prüfungen.
 - v0.9.5: Test `laeutern` mit 20 Prüfungen (Filter liefert Unpassendes, Diagnose).
 - v0.9.6: Demoralisierender Ruf (Test `gebruell` mit 22 Prüfungen).
-- `tests/alle_tests.sh`: 252 Prüfungen, alle bestanden.
+- v0.9.7: Wille der Verlassenen (Test `untot` mit 22 Prüfungen).
+- `tests/alle_tests.sh`: 274 Prüfungen, alle bestanden.
 
 ## Offene Punkte
+0. v0.9.7 ingame prüfen (Untoter): erscheint der Button Wille der Verlassenen (deutscher Name?), leuchtet er bei Furcht/Bezauberung/Schlaf und über welchen Weg (`/ltm fessel`, `/ltm leiste`), Fehlalarme bei Betäubung oder Flugpfad, Abklingzeit?
 0. v0.9.6 ingame prüfen (Guile): Ruf-Button rot bei Gegner ohne Debuff, Restzeit, Weg in `/ltm leiste` (Aura oder eigener Timer), nervt der Ton?
 0. v0.9.2 ingame prüfen (Guile): Stein-Button mit Schwert/Kolben, legt der Klick den Stein auf die Waffe, Faustwaffe (welcher Stein passt wirklich), Restzeit und Warnung.
 0. v0.9.1 ingame prüfen (Mensch, z. B. Guile): erscheint der Button Überlebenswille (deutscher Name?), leuchtet er bei Betäubung und über welchen Weg (`/ltm fessel`, `/ltm leiste`), Fehlalarme bei Furcht/Kopfnuss/Verwandlung?
